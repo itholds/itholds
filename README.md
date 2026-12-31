@@ -92,10 +92,11 @@ Verification rebuilds all three tools, checks notices and archive contents, and 
 
 ### Contributing
 
+- **Change the local canvas** · [Build the offline UI and run the browser test](apps/canvas).
 - **Change a verdict** · Start with the [engine](packages/engine), [note format](packages/engine/SPEC.md) and [checking rules](packages/engine/RULES.md).
 - **Change a tool** · Compare the [CLI](packages/cli), [MCP](packages/mcp) and [Obsidian](packages/obsidian) results on the same [four notes](sample-vault).
 - **Prepare a release** · Follow the [maintainer guide](RELEASING.md) for independent versions and review gates.
 
 ## Licensing
 
-The CLI, MCP server and Obsidian plugin each include their own MIT license and third-party notices. The internal engine declares MIT in its package metadata. No repository-wide license is specified.
+The CLI, local canvas, MCP server and Obsidian plugin each include their own MIT license and third-party notices. The internal engine declares MIT in its package metadata. No repository-wide license is specified.

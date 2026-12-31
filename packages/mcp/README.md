@@ -34,9 +34,9 @@ Pass at most one mode before the folder. Unknown, repeated or conflicting option
 
 | Command | Tools | Writes |
 | --- | --- | --- |
-| `itholds-mcp <folder>` | Nine: the four read tools, `find_gaps`, `add_claim`, `add_premise`, `edit_claim` and `connect_claims` | Yes, at once, one file per call |
-| `itholds-mcp --read-only <folder>` | Four read tools: `list_claims`, `read_claim`, `check` and `impact` | Never |
-| `itholds-mcp --propose <folder>` | Ten: the four read tools, `find_gaps` and five `propose_*` tools | Never. Returns a token for review in the canvas or terminal |
+| `itholds-mcp <folder>` | Ten: the five read tools, `find_gaps`, `add_claim`, `add_premise`, `edit_claim` and `connect_claims` | Yes, at once, one file per call |
+| `itholds-mcp --read-only <folder>` | Five read tools: `list_claims`, `read_claim`, `check`, `deps` and `impact` | Never |
+| `itholds-mcp --propose <folder>` | Eleven: the five read tools, `find_gaps` and five `propose_*` tools | Never. Returns a token for review in the canvas or terminal |
 | `itholds-mcp --review <folder>` | None. Run this yourself in a terminal | One reviewed file after you type the code |
 
 Write tools are annotated `readOnlyHint: false`. `edit_claim` is also `destructiveHint: true` because it replaces text. Configure your client to ask before each call if you want to approve edits. No mode can delete notes or claims, and only reviewed proposals can remove links.
@@ -48,7 +48,10 @@ Write tools are annotated `readOnlyHint: false`. `edit_claim` is also `destructi
 | `list_claims` | `{}` | Four claims and one skipped guide |
 | `check` | `{}` | Two conflicts, a gap and one claim that holds |
 | `read_claim` | `{"id":"notice"}` | The harbor notice supports the sign |
+| `deps` | `{"id":"sign"}` | The notice appears upstream of the sign |
 | `impact` | `{"id":"draft"}` | Without the draft, the notice and sign would hold |
+
+`deps` returns the same JSON as `itholds deps <folder> <id> --json`. It lists upstream and downstream claims with depth and joint support flags, the supporting edges and their premises, and the IDs in the claim’s cycle (empty if none). An unknown ID returns a tool error.
 
 These read tools never change the folder in any mode. The server rejects `--write`. [Follow the ferry walkthrough](https://github.com/itholds/itholds/tree/main/sample-vault) to try a manual edit.
 
@@ -95,7 +98,7 @@ Use the printed paths in your client configuration and restart the client.
 
 To try unreleased changes, build from this checkout with Bun 1.4.5 (`bun install --frozen-lockfile --ignore-scripts && bun run --cwd packages/mcp build`), then use `node` as the command with `packages/mcp/dist/itholds-mcp.cjs` as the first argument.
 
-The server still makes no writes. With `--propose` it adds six tools to the four read tools: `find_gaps` and the five `propose_*` tools below. Try each example against the copy, reviewing each proposal separately.
+The server still makes no writes. With `--propose` it adds six tools to the five read tools: `find_gaps` and the five `propose_*` tools below. Try each example against the copy, reviewing each proposal separately.
 
 | Tool | Example input |
 | --- | --- |
@@ -119,7 +122,7 @@ itholds-mcp --review "$vault"
 1. Paste only the token at the prompt. Keep tokens private. They encode the requested changes and a checksum. Anyone can construct a proposal.
 2. Inspect the regenerated diff and reports. Control characters are escaped and backslashes doubled. Treat all displayed content as untrusted. Check the file, changed lines, starting points and downstream effects.
 3. Press Enter to reject or type the fresh code shown by the reviewer to apply exactly this change. A rejected token grants no authority. A new review always requires a new confirmation.
-4. Call `check` with `{}` and compare with `after`. Request a fresh proposal after any Markdown change. To return to four tools, replace `--propose` with `--read-only` and restart. Removing the flag enables direct edits.
+4. Call `check` with `{}` and compare with `after`. Request a fresh proposal after any Markdown change. To return to five tools, replace `--propose` with `--read-only` and restart. Removing the flag enables direct edits.
 
 You can also review the same token in the browser with `@itholds/cli`. Run `itholds canvas <folder>`, choose **Review proposal**, paste the token and accept or reject. See [Review agent proposals](https://github.com/itholds/itholds/tree/main/packages/cli#review-agent-proposals).
 
@@ -136,7 +139,7 @@ You can also review the same token in the browser with `@itholds/cli`. Run `itho
 
 - **Command missing** — Use the full path printed by `command -v itholds-mcp` as the command. Desktop clients may have a different PATH.
 - **Server appears idle** — The process waits for a client handshake over stdio. Pass one directory argument and let the client start it.
-- **Unexpected writes** — Check the client entry. Read-only mode lists exactly `list_claims`, `read_claim`, `check` and `impact`. Without `--read-only` the server can write.
+- **Unexpected writes** — Check the client entry. Read-only mode lists exactly `list_claims`, `read_claim`, `check`, `deps` and `impact`. Without `--read-only` the server can write.
 - **Usage error** — Pass at most one of `--read-only`, `--propose` or `--review`, followed by exactly one folder.
 - **Folder error** — Check the directory permissions and [note format](https://github.com/itholds/itholds/blob/main/packages/engine/SPEC.md). Restart after moving or replacing the folder.
 

@@ -45,7 +45,7 @@ Use `itholds canvas . --no-open` to print the private link without opening a bro
 npm install -g --ignore-scripts @itholds/mcp
 ```
 
-**`itholds-mcp <folder>` lets the agent create, edit and link claims directly in that folder**, with no confirmation and no Git requirement. Add `--read-only` before the path for four tools that never write, or `--propose` to approve each edit yourself in the canvas or with `itholds-mcp --review` in a separate terminal.
+**`itholds-mcp <folder>` lets the agent create, edit and link claims directly in that folder**, with no confirmation and no Git requirement. Add `--read-only` before the path for five tools that never write, or `--propose` to approve each edit yourself in the canvas or with `itholds-mcp --review` in a separate terminal.
 
 Set your client's stdio command to `itholds-mcp` with `--read-only` and the absolute path to the copy as arguments. Call `check` with `{}`. Clients may log or forward complete notes. [Modes, tools and review](packages/mcp)
 

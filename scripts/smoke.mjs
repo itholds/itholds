@@ -58,7 +58,7 @@ try {
   await client.connect(new StdioClientTransport({ command: server, args: ["--read-only", vault], cwd }));
   assert.equal(client.getServerVersion().version, version("mcp"));
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map(t => t.name).sort(), ["check", "impact", "list_claims", "read_claim"]);
+  assert.deepEqual(tools.map(t => t.name).sort(), ["check", "deps", "impact", "list_claims", "read_claim"]);
   assert.ok(tools.every(t => t.annotations.readOnlyHint && !t.annotations.openWorldHint));
   const call = async (name, args = {}) => {
     const result = await client.callTool({ name, arguments: args });
@@ -67,8 +67,8 @@ try {
   };
   assert.equal((await call("list_claims")).claims.length, 4);
   assert.equal((await call("read_claim", { id: "notice" })).id, "notice");
-  for (const name of ["check", "impact"]) {
-    const ids = name === "impact" ? ["draft"] : [];
+  for (const name of ["check", "deps", "impact"]) {
+    const ids = name === "check" ? [] : ["draft"];
     const report = JSON.parse(execFileSync(cli, [name, vault, ...ids, "--json"], { cwd }));
     assert.deepEqual(await call(name, { id: ids[0] }), report);
   }
@@ -86,7 +86,7 @@ const proposer = new Client({ name: "archive-test", version: "1" });
 try {
   await proposer.connect(new StdioClientTransport({ command: server, args: ["--propose", copy], cwd }));
   const { tools } = await proposer.listTools();
-  assert.deepEqual(tools.map(t => t.name).sort(), ["check", "find_gaps", "impact", "list_claims", "propose_claim",
+  assert.deepEqual(tools.map(t => t.name).sort(), ["check", "deps", "find_gaps", "impact", "list_claims", "propose_claim",
     "propose_connect", "propose_disconnect", "propose_edit", "propose_premise", "read_claim"]);
   assert.ok(tools.every(t => t.annotations.readOnlyHint && !t.annotations.openWorldHint));
   const call = async (name, args = {}) => {
@@ -135,7 +135,7 @@ try {
   await editor.connect(new StdioClientTransport({ command: server, args: [direct], cwd }));
   const { tools } = await editor.listTools();
   const hints = Object.fromEntries(tools.map(t => [t.name, t.annotations]));
-  assert.deepEqual(Object.keys(hints).sort(), ["add_claim", "add_premise", "check", "connect_claims", "edit_claim",
+  assert.deepEqual(Object.keys(hints).sort(), ["add_claim", "add_premise", "check", "connect_claims", "deps", "edit_claim",
     "find_gaps", "impact", "list_claims", "read_claim"]);
   for (const name of ["add_claim", "add_premise", "connect_claims", "edit_claim"])
     assert.equal(hints[name].readOnlyHint, false, name);

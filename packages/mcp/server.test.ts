@@ -38,7 +38,7 @@ ${body}`);
     await client.connect(new StdioClientTransport({ command, args: [server, "--read-only", root], cwd: tmp }));
     try {
       const { tools } = await client.listTools();
-      expect(tools.map(t => t.name).sort()).toEqual(["check", "impact", "list_claims", "read_claim"]);
+      expect(tools.map(t => t.name).sort()).toEqual(["check", "deps", "impact", "list_claims", "read_claim"]);
       expect(tools.every(t => t.annotations?.readOnlyHint && !t.annotations.openWorldHint)).toBe(true);
       expect((await call("create_claim", { id: "fog", title: "Fog", claim: "Fog." })).isError).toBe(true);
       expect((await call("list_claims")).structuredContent).toMatchObject({ claims: [{ id: "rain" }, { id: "wet" }] });
@@ -89,6 +89,42 @@ ${body}`);
   }, 15000);
 }
 
+test("deps matches CLI joint support and cycles without writing in any mode", async () => {
+  const root = join(tmp, "deps");
+  mkdirSync(root);
+  function note(id: string, fields = "links: []") {
+    writeFileSync(join(root, id + ".md"), `---\nid: ${id}\ntitle: ${id}\nclaim: ${id}\n${fields}\n---\n`);
+  }
+  note("a");
+  note("b");
+  note("c", "jointSupport: [[a, b]]\nlinks: [{type: supports, to: d}]");
+  note("d", "links: [{type: supports, to: c}]");
+  const files = () => readdirSync(root).sort().map(file => [file, readFileSync(join(root, file))]);
+  const before = files();
+  const expected = JSON.parse(execFileSync("node", [cli, "deps", root, "c", "--json"], { encoding: "utf8" }));
+  expect(expected).toMatchObject({
+    upstream: [{ id: "a", joint: true }, { id: "b", joint: true }, { id: "d" }],
+    downstream: [{ id: "d" }], cycle: ["c", "d"],
+  });
+  for (const flags of [[], ["--read-only"], ["--propose"]]) {
+    const client = new Client({ name: "test", version });
+    await client.connect(new StdioClientTransport({ command: "node", args: [server, ...flags, root], cwd: tmp }));
+    try {
+      const deps = (id: string) => client.callTool({ name: "deps", arguments: { id } });
+      const result = await deps("c");
+      expect(result.structuredContent).toEqual(expected);
+      expect(result.content).toEqual([{ type: "text", text: JSON.stringify(expected) }]);
+      expect(files()).toEqual(before);
+      const unknown = await deps("missing");
+      expect(unknown.isError).toBe(true);
+      expect(unknown.content).toEqual([{ type: "text", text: JSON.stringify({ error: "Unknown claim missing" }) }]);
+      expect(files()).toEqual(before);
+    } finally {
+      await client.close();
+    }
+  }
+}, 15000);
+
 const rain = "---\r\ntags: [field]\r\ntitle: 'Rain'\r\nid: rain\r\nclaim: It rained.\r\nitholdsAccepted: true\r\nlinks: []\r\n---\r\nBody  \r\n---\n";
 const soil = { id: "wet", title: "Soil", claim: "The soil is wet.", body: "Soil report" };
 const support = { from: "rain", link: { type: "supports", to: "wet" } };
@@ -114,7 +150,7 @@ for (const command of ["node", "bun"]) {
     try {
       const { tools } = await client.listTools();
       expect(tools.every(t => t.annotations?.readOnlyHint)).toBe(true);
-      expect(tools.map(t => t.name).sort()).toEqual(["check", "find_gaps", "impact", "list_claims",
+      expect(tools.map(t => t.name).sort()).toEqual(["check", "deps", "find_gaps", "impact", "list_claims",
         "propose_claim", "propose_connect", "propose_disconnect", "propose_edit", "propose_premise", "read_claim"]);
       for (const bad of [{ itholdsAccepted: true }, { itholdsReview: false }, { links: [] }, { approve: true },
         { id: "../escape" }, { id: "scratch" }, { id: "rain" }, { path: "elsewhere" }])
@@ -195,12 +231,12 @@ test("default mode applies edits directly and fails closed on other modes", asyn
   try {
     const { tools } = await client.listTools();
     const hints = Object.fromEntries(tools.map(t => [t.name, t.annotations]));
-    expect(Object.keys(hints).sort()).toEqual(["add_claim", "add_premise", "check", "connect_claims", "edit_claim",
+    expect(Object.keys(hints).sort()).toEqual(["add_claim", "add_premise", "check", "connect_claims", "deps", "edit_claim",
       "find_gaps", "impact", "list_claims", "read_claim"]);
     for (const name of ["add_claim", "add_premise", "connect_claims"])
       expect(hints[name]).toEqual({ readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false });
     expect(hints.edit_claim).toMatchObject({ readOnlyHint: false, destructiveHint: true });
-    for (const name of ["check", "impact", "list_claims", "read_claim", "find_gaps"]) expect(hints[name]?.readOnlyHint).toBe(true);
+    for (const name of ["check", "deps", "impact", "list_claims", "read_claim", "find_gaps"]) expect(hints[name]?.readOnlyHint).toBe(true);
     const original = files();
     for (const [name, args] of [["add_claim", { id: "x", title: "X", claim: "X.", itholdsAccepted: true }],
       ["add_claim", { id: "../x", title: "X", claim: "X." }], ["add_claim", { id: "sign", title: "X", claim: "X." }],

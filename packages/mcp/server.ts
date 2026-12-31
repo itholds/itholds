@@ -2,7 +2,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { ClaimSchema, report, stateGuide } from "itholds-engine";
+import { ClaimSchema, dependencies, report, stateGuide } from "itholds-engine";
 import { notebookReader } from "./notebook";
 import { operations, preview, review } from "./proposals";
 import { version } from "./package.json";
@@ -85,6 +85,8 @@ async function main() {
     return { version: 1, ...claim, file, body, ...folderWarnings() };
   });
   tool("check", "Check the folder.\n" + stateGuide, starts, (book, args) => report(book, args.accepted));
+  tool("deps", "Trace upstream and downstream support, joint premises and cycles for a claim.", { id },
+    ({ graph }, { id }) => ({ version: 1, command: "deps", ...dependencies(graph, id) }));
   tool("impact", "Preview removing a claim without editing notes.\n" + stateGuide, { id, ...starts },
     (book, args) => report(book, args.accepted, args.id));
   if (mode !== "read-only") {

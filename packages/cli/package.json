@@ -1,0 +1,29 @@
+{
+  "name": "itholds",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "itholds": "dist/itholds.cjs"
+  },
+  "files": [
+    "dist/itholds.cjs",
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.txt"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "bun build cli.ts --target=node --format=cjs --metafile=build-meta.json --outfile=dist/itholds.cjs && chmod +x dist/itholds.cjs",
+    "prepack": "bun run build",
+    "test": "bun run build && bun test",
+    "check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/bun": "1.5.0",
+    "typescript": "5.9.3",
+    "itholds-engine": "workspace:*"
+  }
+}

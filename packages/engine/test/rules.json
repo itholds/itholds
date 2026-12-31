@@ -1,0 +1,215 @@
+[
+  {
+    "name": "removing a default starting point leaves other flags active",
+    "ids": ["A","B","C"], "flagged": ["A","C"], "links": [["A","supports","B"]],
+    "states": {"A":"Holds","B":"Holds","C":"Holds"},
+    "reasons": {"A":{"reason":"accepted"},"B":{"reason":"supported","premises":["A"]}},
+    "remove": "A", "changes": [{"id":"B","from":"Holds","to":"Gap"}]
+  },
+  {
+    "name": "empty override ignores flags throughout removal",
+    "ids": ["A","B"], "flagged": ["A","B"], "accepted": [],
+    "states": {"A":"Gap","B":"Gap"}, "remove": "A", "changes": []
+  },
+  {
+    "name": "removing the only explicit starting point does not reactivate flags",
+    "ids": ["A","B","C"], "flagged": ["A"], "accepted": ["B"],
+    "links": [["B","supports","C"]],
+    "states": {"A":"Gap","B":"Holds","C":"Holds"},
+    "remove": "B", "changes": [{"id":"C","from":"Holds","to":"Gap"}]
+  },
+  {
+    "name": "no starting points, even with a support edge",
+    "ids": ["A","B"], "links": [["A","supports","B"]], "accepted": [],
+    "states": {"A":"Gap","B":"Gap"},
+    "reasons": {"A":{"reason":"unsupported","blocked":[],"partial":[]}}
+  },
+  {
+    "name": "one joint premise is insufficient, an independent reason suffices",
+    "ids": ["A","B","C","D"], "accepted": ["A"],
+    "joint": {"C":[["B","A"]],"D":[["A","B"]]},
+    "links": [["A","supports","D"],["B","supports","D"]],
+    "states": {"A":"Holds","B":"Gap","C":"Gap","D":"Holds"},
+    "reasons": {"C":{"reason":"unsupported","blocked":[["B"]],"partial":[]},"D":{"reason":"supported","premises":["A"]}}
+  },
+  {
+    "name": "alternative joint arguments and a missing premise",
+    "ids": ["A","B","C","D"], "accepted": ["A","B"],
+    "joint": {"C":[["X","A"],["B","A"]],"D":[["X","B"]]},
+    "states": {"A":"Holds","B":"Holds","C":"Holds","D":"Gap"},
+    "missing": [{"owner":"C","type":"jointSupport","missingId":"X"},{"owner":"D","type":"jointSupport","missingId":"X"}],
+    "reasons": {"C":{"reason":"supported","premises":["A","B"]},"D":{"reason":"missing","blocked":[["X"]],"partial":[]}},
+    "remove":"B","changes":[{"id":"C","from":"Holds","to":"Gap"}]
+  },
+  {
+    "name": "partial reasons never accumulate and labels never infer",
+    "ids": ["A","B","C"], "accepted": ["A","B"],
+    "links": [["B","partly_supports","C"],["A","partly_supports","C"],["A","descriptive","C","supports"],["C","descriptive","X","contradicts"]],
+    "states": {"A":"Holds","B":"Holds","C":"Gap"},
+    "reasons": {"C":{"reason":"partial","blocked":[],"partial":["A","B"]}}
+  },
+  {
+    "name": "self and joint cycles cannot start with only one outside premise",
+    "ids": ["A","B","C","D"], "accepted": ["A"],
+    "links": [["B","supports","C"],["D","supports","D"]], "joint":{"B":[["A","C"]]},
+    "cycles":[["B","C"],["D"]],
+    "states": {"A":"Holds","B":"Gap","C":"Gap","D":"Gap"}
+  },
+  {
+    "name": "outside support starts a cycle and removal collapses it",
+    "ids": ["A","B","C"], "accepted": ["C"],
+    "links": [["A","supports","B"],["B","supports","A"],["C","supports","B"]],
+    "cycles":[["A","B"]], "states":{"A":"Holds","B":"Holds","C":"Holds"},
+    "reasons":{"B":{"premises":["C"]},"A":{"premises":["B"]}},
+    "remove":"C","changes":[{"id":"A","from":"Holds","to":"Gap"},{"id":"B","from":"Holds","to":"Gap"}]
+  },
+  {
+    "name": "missing targets do not defeat the source, alternate proof survives removal",
+    "ids": ["A","B","C"],
+    "accepted": ["B","A"],
+    "links": [["A","supports","C"],["B","supports","C"],["B","contradicts","X"]],
+    "states": {"A":"Holds","B":"Holds","C":"Holds"},
+    "missing": [{"owner":"B","type":"contradicts","missingId":"X"}],
+    "remove": "A",
+    "changes": []
+  },
+  {
+    "name": "removing one side resolves a single written contradiction",
+    "ids": ["A","B"],
+    "accepted": ["A","B"],
+    "links": [["A","contradicts","B"]],
+    "states": {"A":"Conflict","B":"Conflict"},
+    "contradictions": [{"from":"A","to":"B","status":"pending"}],
+    "remove": "B",
+    "changes": [{"id":"A","from":"Conflict","to":"Holds"}],
+    "afterMissing": [{"owner":"A","type":"contradicts","missingId":"B"}]
+  },
+  {
+    "name": "mutual and repeated links count once, independent support survives",
+    "ids": ["A","B","C","D","E"],
+    "accepted": ["A","B","E"],
+    "links": [["A","contradicts","B"],["B","contradicts","A"],["A","contradicts","B"],["A","supports","C"],["B","supports","D"],["E","supports","D"]],
+    "states": {"A":"Conflict","B":"Conflict","C":"Gap","D":"Holds","E":"Holds"},
+    "contradictions": [{"from":"A","to":"B","status":"pending"}],
+    "reasons": {"A":{"by":["B"]},"C":{"reason":"relies_on_conflict","blocked":[["A"]]}},
+    "remove": "B",
+    "changes": [{"id":"A","from":"Conflict","to":"Holds"},{"id":"C","from":"Gap","to":"Holds"}]
+  },
+  {
+    "name": "chain names both opponents",
+    "ids": ["A","B","C"],
+    "accepted": ["A","B","C"],
+    "links": [["A","contradicts","B"],["B","contradicts","C"]],
+    "states": {"A":"Conflict","B":"Conflict","C":"Conflict"},
+    "contradictions": [{"from":"A","to":"B","status":"pending"},{"from":"B","to":"C","status":"pending"}],
+    "reasons": {"B":{"by":["A","C"]}}
+  },
+  {
+    "name": "odd cycle",
+    "ids": ["A","B","C"],
+    "accepted": ["A","B","C"],
+    "links": [["A","contradicts","B"],["B","contradicts","C"],["C","contradicts","A"]],
+    "states": {"A":"Conflict","B":"Conflict","C":"Conflict"},
+    "contradictions": [{"from":"A","to":"B","status":"pending"},{"from":"A","to":"C","status":"pending"},{"from":"B","to":"C","status":"pending"}]
+  },
+  {
+    "name": "even cycle",
+    "ids": ["A","B","C","D"],
+    "accepted": ["A","B","C","D"],
+    "links": [["A","contradicts","B"],["B","contradicts","C"],["C","contradicts","D"],["D","contradicts","A"]],
+    "states": {"A":"Conflict","B":"Conflict","C":"Conflict","D":"Conflict"},
+    "contradictions": [{"from":"A","to":"B","status":"pending"},{"from":"A","to":"D","status":"pending"},{"from":"B","to":"C","status":"pending"},{"from":"C","to":"D","status":"pending"}]
+  },
+  {
+    "name": "accepted versus derived",
+    "ids": ["A","B","S"],
+    "accepted": ["A","S"],
+    "links": [["A","contradicts","B"],["S","supports","B"]],
+    "states": {"A":"Conflict","B":"Conflict","S":"Holds"},
+    "contradictions": [{"from":"A","to":"B","status":"pending"}]
+  },
+  {
+    "name": "unsupported claim opposed by two holding claims",
+    "ids": ["A","B","U"],
+    "accepted": ["A","B"],
+    "links": [["U","contradicts","A"],["U","contradicts","B"]],
+    "states": {"A":"Holds","B":"Holds","U":"Doesn't hold"},
+    "contradictions": [{"from":"A","to":"U","status":"active"},{"from":"B","to":"U","status":"active"}],
+    "reasons": {"U":{"reason":"contradicted","by":["A","B"]}}
+  },
+  {
+    "name": "unsupported rivals",
+    "ids": ["U","V"],
+    "accepted": [],
+    "links": [["U","contradicts","V"]],
+    "states": {"U":"Gap","V":"Gap"},
+    "contradictions": [{"from":"U","to":"V","status":"inactive"}],
+    "reasons": {"U":{"reason":"unsupported"},"V":{"reason":"unsupported"}}
+  },
+  {
+    "name": "dependents rely on conflict through a chain and joint support",
+    "ids": ["A","B","C","D","E","F"],
+    "accepted": ["A","B","E"],
+    "links": [["A","contradicts","B"],["B","supports","C"],["C","supports","D"]],
+    "joint": {"F":[["B","E"]]},
+    "states": {"A":"Conflict","B":"Conflict","C":"Gap","D":"Gap","E":"Holds","F":"Gap"},
+    "contradictions": [{"from":"A","to":"B","status":"pending"}],
+    "reasons": {"C":{"reason":"relies_on_conflict"},"D":{"reason":"relies_on_conflict"},"F":{"reason":"relies_on_conflict"}}
+  },
+  {
+    "name": "derived rivals",
+    "ids": ["S","T","X","Y"],
+    "accepted": ["S","T"],
+    "links": [["X","contradicts","Y"],["S","supports","X"],["T","supports","Y"]],
+    "states": {"S":"Holds","T":"Holds","X":"Conflict","Y":"Conflict"},
+    "contradictions": [{"from":"X","to":"Y","status":"pending"}]
+  },
+  {
+    "name": "extra support cannot settle derived rivals",
+    "ids": ["S","T","U","X","Y"],
+    "accepted": ["S","T","U"],
+    "links": [["X","contradicts","Y"],["Y","contradicts","X"],["S","supports","X"],["T","supports","Y"],["U","supports","X"]],
+    "states": {"S":"Holds","T":"Holds","U":"Holds","X":"Conflict","Y":"Conflict"},
+    "contradictions": [{"from":"X","to":"Y","status":"pending"}]
+  },
+  {
+    "name": "a conclusion contradicts its accepted premise",
+    "ids": ["S","B"],
+    "accepted": ["S"],
+    "links": [["B","contradicts","S"],["S","supports","B"]],
+    "states": {"S":"Conflict","B":"Conflict"},
+    "contradictions": [{"from":"B","to":"S","status":"pending"}]
+  },
+  {
+    "name": "a dependent can conflict with another starting point",
+    "ids": ["A","B","C","E"],
+    "accepted": ["A","B","E"],
+    "links": [["A","contradicts","B"],["C","contradicts","E"],["A","supports","C"]],
+    "states": {"A":"Conflict","B":"Conflict","C":"Conflict","E":"Conflict"},
+    "contradictions": [{"from":"A","to":"B","status":"pending"},{"from":"C","to":"E","status":"pending"}]
+  },
+  {
+    "name": "a pending rival alone cannot give an unsupported claim standing",
+    "ids": ["A","B","U"],
+    "accepted": ["A","B"],
+    "links": [["A","contradicts","B"],["A","contradicts","U"]],
+    "states": {"A":"Conflict","B":"Conflict","U":"Gap"},
+    "contradictions": [{"from":"A","to":"B","status":"pending"},{"from":"A","to":"U","status":"pending"}],
+    "reasons": {"A":{"by":["B"]},"U":{"reason":"unsupported"}}
+  },
+  {
+    "name": "unsupported opposition cannot block a starting point",
+    "ids": ["A","U"], "flagged": ["A"], "links": [["U","contradicts","A"]],
+    "states": {"A":"Holds","U":"Doesn't hold"},
+    "reasons": {"U":{"by":["A"]}},
+    "contradictions": [{"from":"A","to":"U","status":"active"}]
+  },
+  {
+    "name": "a joint argument needs its second premise to hold",
+    "ids": ["A","B","C","D"], "accepted": ["A","B","D"],
+    "links": [["B","contradicts","D"]], "joint": {"C":[["A","B"]]},
+    "states": {"A":"Holds","B":"Conflict","C":"Gap","D":"Conflict"},
+    "reasons": {"C":{"reason":"relies_on_conflict","blocked":[["B"]]}},
+    "contradictions": [{"from":"B","to":"D","status":"pending"}]
+  }
+]

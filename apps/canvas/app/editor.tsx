@@ -1,4 +1,10 @@
-import { useState, useRef, useEffect, type ReactNode } from "react";
+import {
+  useState,
+  useRef,
+  useEffect,
+  useLayoutEffect,
+  type ReactNode,
+} from "react";
 import {
   FileText,
   Columns2,
@@ -14,6 +20,9 @@ import {
   Upload,
   FilePlus2,
   Expand,
+  Shrink,
+  Eye,
+  PencilLine,
   X,
   Trash2,
   Plus,
@@ -22,6 +31,7 @@ import {
 import { Brand } from "./brand";
 import { ThemeButton } from "./theme";
 import { Graph, Verdict } from "./graph";
+import { Markdown } from "./markdown";
 import {
   archive,
   readFiles,
@@ -41,6 +51,32 @@ import {
 
 import type { Folder } from "../folder/storage";
 const key = "itholds.canvas.v1";
+const hints = {
+  supports: "Full support. A supporter that holds makes this hold.",
+  partly_supports: "Partial support. It never makes a claim hold alone.",
+  contradicts: "Counts both ways. A rival that holds stops the other.",
+  descriptive: "Context only. Checks ignore this link.",
+  joint: "Counts only when every note in the group holds.",
+};
+function describe(e: Edge, incoming: boolean): [string, string] {
+  const name =
+    e.type === "joint"
+      ? incoming
+        ? "Jointly supported by · group " + (e.index + 1)
+        : "Part of joint support for"
+      : e.type === "descriptive"
+        ? incoming
+          ? "Linked as “" + e.label + "” by"
+          : "“" + e.label + "”"
+        : {
+            supports: incoming ? "Supported by" : "Supports",
+            partly_supports: incoming
+              ? "Partly supported by"
+              : "Partly supports",
+            contradicts: incoming ? "Contradicted by" : "Contradicts",
+          }[e.type];
+  return [name, hints[e.type]];
+}
 function Tool({
   name,
   action,
@@ -108,6 +144,10 @@ export function Canvas({ folder }: { folder?: Folder }) {
   const [kind, setKind] = useState<Link["type"]>("supports");
   const [pending, setPending] = useState<Board>();
   const [error, fail] = useState("");
+  const [mode, setMode] = useState<"Write" | "Preview">("Write");
+  const page = useRef<HTMLElement>(null);
+  const scrolls = useRef<Record<string, number>>({});
+  const focusPage = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const saved = useRef<string | null>(null);
   const past = useRef<Board[]>([]);
@@ -191,7 +231,8 @@ export function Canvas({ folder }: { folder?: Folder }) {
       if (!target.notes.length) setView("Canvas");
     }
   }
-  function open(id: string) {
+  function open(id: string, focus = false) {
+    focusPage.current = focus;
     select(id);
     setPan(false);
     show("");
@@ -299,20 +340,36 @@ export function Canvas({ folder }: { folder?: Folder }) {
     setPending(undefined);
     setPan(false);
   }
-  function connection(edge: Edge, i: number) {
+  // Notes link by filename in their prose. Only plain names in this folder
+  // open in the canvas. Paths and other links stay outside the map.
+  function follow(url: string) {
+    let path = url.split(/[?#]/)[0];
+    try {
+      path = decodeURIComponent(path).replace(/^\.\//, "");
+    } catch {
+      return;
+    }
+    if (!path || /[/\\:]/.test(path)) return;
+    return board.notes.find((n) => n.file === path || n.file === path + ".md")
+      ?.claim.id;
+  }
+  function connection(edge: Edge) {
     const incoming = edge.to === c.id;
     const id = incoming ? edge.from : edge.to;
     const target = board.notes.find((n) => n.claim.id === id);
     return (
-      <div className="connection" key={i}>
-        <button disabled={!target} onClick={() => open(id)}>
-          <span>{id}</span>
+      <li
+        className="connection"
+        key={JSON.stringify([edge.type, edge.from, edge.to, edge.index])}
+      >
+        <button disabled={!target} onClick={() => open(id, true)}>
+          <span className="id">{id}</span>
           <span>
             {target?.claim.claim ?? "Missing note"}
             <small>
+              {target && <Verdict short finding={claims[id]} />}
               {edge.from} → {edge.to} · {edge.label}
               {edge.review && " · Needs review"}
-              {edge.joint ? " #" + (edge.index + 1) : ""}
             </small>
           </span>
         </button>
@@ -322,9 +379,35 @@ export function Canvas({ folder }: { folder?: Folder }) {
         >
           <X />
         </Tool>
-      </div>
+      </li>
     );
   }
+  function relations(incoming: boolean) {
+    const groups = new Map<string, { hint: string; items: Edge[] }>();
+    for (const e of links) {
+      if ((incoming ? e.to : e.from) !== c.id) continue;
+      const [name, hint] = describe(e, incoming);
+      if (!groups.has(name)) groups.set(name, { hint, items: [] });
+      groups.get(name)!.items.push(e);
+    }
+    return [...groups].map(([name, { hint, items }]) => (
+      <div className="relation" key={name}>
+        <h4>{name}</h4>
+        <p>{hint}</p>
+        <ul>{items.map(connection)}</ul>
+      </div>
+    ));
+  }
+  // The page keeps each note's reading position while views change.
+  useLayoutEffect(() => {
+    const el = page.current;
+    if (!el || view === "Canvas") return;
+    el.scrollTop = scrolls.current[c.id] ?? 0;
+    if (focusPage.current) {
+      focusPage.current = false;
+      el.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
+    }
+  }, [c?.id, view]);
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
       if (
@@ -521,23 +604,34 @@ export function Canvas({ folder }: { folder?: Folder }) {
           />
         </section>
         {current && (
-          <aside key={c.id}>
-            <h2 className="sr-only">Atom {c.id}</h2>
+          <aside
+            key={c.id}
+            ref={page}
+            aria-labelledby="page-title"
+            onScroll={(e) => {
+              if (e.currentTarget.clientHeight)
+                scrolls.current[c.id] = e.currentTarget.scrollTop;
+            }}
+          >
             <div className="row">
               <FileText />
               Atom page
               <Tool
-                name="Expand page"
+                name={view === "Page" ? "Collapse page" : "Expand page"}
+                pressed={view === "Page"}
                 action={() => setView(view === "Page" ? "Both" : "Page")}
               >
-                <Expand />
+                {view === "Page" ? <Shrink /> : <Expand />}
               </Tool>
               <Tool name="Close page" action={() => setView("Canvas")}>
                 <X />
               </Tool>
             </div>
+            <h2 className="sr-only" id="page-title" tabIndex={-1}>
+              Atom {c.id}: {c.claim}
+            </h2>
             <div className="meta" aria-live="polite">
-              {c.id}
+              <span className="id">{c.id}</span>
               <Verdict finding={claims[c.id]} />
             </div>
             {c.itholdsReview && (
@@ -569,13 +663,44 @@ export function Canvas({ folder }: { folder?: Folder }) {
                 one.
               </small>
             )}
-            <textarea
-              aria-label="Note body"
-              rows={2}
-              value={current.body}
-              placeholder="Write a note…"
-              onChange={(e) => update(current, {}, e.target.value)}
-            />
+            <div className="row body-mode" role="group" aria-label="Body mode">
+              {(
+                [
+                  ["Write", PencilLine],
+                  ["Preview", Eye],
+                ] as const
+              ).map(([name, Icon]) => (
+                <button
+                  key={name}
+                  aria-pressed={mode === name}
+                  onClick={() => setMode(name)}
+                >
+                  <Icon />
+                  {name}
+                </button>
+              ))}
+            </div>
+            {mode === "Write" ? (
+              <textarea
+                aria-label="Note body"
+                rows={2}
+                value={current.body}
+                placeholder="Write a note in Markdown…"
+                onChange={(e) => update(current, {}, e.target.value)}
+              />
+            ) : (
+              <div className="prose" aria-label="Rendered note">
+                {current.body.trim() ? (
+                  <Markdown
+                    source={current.body}
+                    follow={follow}
+                    open={(id) => open(id, true)}
+                  />
+                ) : (
+                  <p className="subtitle">No note yet.</p>
+                )}
+              </div>
+            )}
             <label className="premise">
               <input
                 type="checkbox"
@@ -586,32 +711,40 @@ export function Canvas({ folder }: { folder?: Folder }) {
               />
               Starting point
             </label>
-            {links.some((e) => e.to === c.id) && (
-              <>
-                <h3>Incoming links</h3>
-                {links.filter((e) => e.to === c.id).map(connection)}
-              </>
-            )}
             <div
               className="reason"
               aria-live="polite"
               data-state={claims[c.id].state}
             >
-              <Verdict finding={claims[c.id]} />
+              <h3>Why it shows {claims[c.id].state}</h3>
               <p>{explain(claims[c.id])}</p>
             </div>
-            <div className="row">
-              <h3>Links from this atom</h3>
-              <Tool
-                name="Add link"
-                disabled={board.notes.length < 2}
-                action={() => show("Connect notes")}
-              >
-                <Link2 />
-                <Plus />
-              </Tool>
-            </div>
-            {links.filter((e) => e.from === c.id).map(connection)}
+            <section className="links" aria-labelledby="incoming">
+              <h3 id="incoming">Incoming links</h3>
+              {links.some((e) => e.to === c.id) ? (
+                relations(true)
+              ) : (
+                <p className="subtitle">No notes link here yet.</p>
+              )}
+            </section>
+            <section className="links" aria-labelledby="outgoing">
+              <div className="row">
+                <h3 id="outgoing">Links from this atom</h3>
+                <Tool
+                  name="Add link"
+                  disabled={board.notes.length < 2}
+                  action={() => show("Connect notes")}
+                >
+                  <Link2 />
+                  <Plus />
+                </Tool>
+              </div>
+              {links.some((e) => e.from === c.id) ? (
+                relations(false)
+              ) : (
+                <p className="subtitle">This atom links nowhere yet.</p>
+              )}
+            </section>
             {!folder && (
               <button className="delete" onClick={remove}>
                 <Trash2 />

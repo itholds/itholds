@@ -140,17 +140,38 @@ export function Graph({
       ),
     );
   }
-  useEffect(() => {
-    const observer = new ResizeObserver(fit);
-    observer.observe(frame.current!);
-    return () => observer.disconnect();
-  }, [width, height]);
-  useEffect(() => {
+  // Fit once the canvas is visible, then keep the zoom and scroll position
+  // while the page view hides or narrows it. A hidden viewport has no size
+  // and the browser drops its scroll offset.
+  const scroll = useRef<Point>(undefined);
+  function reveal() {
     if (active)
       frame.current
         ?.querySelector(`[data-id="${active}"]`)
         ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [active, zoom]);
+  }
+  useEffect(() => {
+    const el = frame.current!;
+    let hidden = true;
+    const observer = new ResizeObserver(() => {
+      if (!el.clientWidth) {
+        hidden = true;
+        return;
+      }
+      if (!hidden) return;
+      hidden = false;
+      if (!scroll.current) {
+        fit();
+        scroll.current = { x: el.scrollLeft, y: el.scrollTop };
+      } else {
+        el.scrollTo(scroll.current.x, scroll.current.y);
+        reveal();
+      }
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [width, height, active]);
+  useEffect(reveal, [active, zoom]);
   const start = useRef<
     { id: string; x: number; y: number; origin: Point } | undefined
   >(undefined);
@@ -173,6 +194,11 @@ export function Graph({
       <div
         className="viewport"
         ref={frame}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          if (el.clientWidth)
+            scroll.current = { x: el.scrollLeft, y: el.scrollTop };
+        }}
         style={{
           backgroundSize: 20 * zoom + "px " + 20 * zoom + "px",
           cursor: pan ? "grab" : "default",

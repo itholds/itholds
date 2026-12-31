@@ -21,6 +21,8 @@ Open the printed link in a trusted local browser. Treat the link as a write cred
 
 Select the draft timetable and clear **Starting point**. The boarding sign should now show **Holds**. Wait for **Saved to folder** before closing. Edits save after 650 ms of inactivity. The editor verifies the parsed result after patching YAML values. Edited collections may use flow syntax. Unsupported edits such as changing fields in a flow-style root mapping pause saving.
 
+Select a note to open its page beside the canvas, or expand it to a full page. The page lists incoming and outgoing links by type, explains the current state and lets you follow any connected note. **Preview** renders the body as Markdown. Raw HTML stays text, images show their alt text and nothing loads from the network. Links to other notes in the folder open in the canvas. The selected note, its edits and both scroll positions stay put while you switch between **Page**, **Both** and **Canvas**.
+
 Folder mode hides unrelated Markdown and disables deletion, import and map replacement. Adding a note resets undo history. Layout stays in browser storage, keyed by origin and folder ID. A different port starts a fresh layout.
 
 While clean, the editor checks disk every two seconds. External changes reset undo history. If a save conflicts, use **Export draft** before **Load disk**, then reconcile the changes manually. **Retry** is available for transient failures or recovered work with a matching revision. While dirty, the tab keeps an unencrypted board snapshot in session storage. Recovery requires the same tab, running server and readable folder. If browser storage fails, export before leaving.

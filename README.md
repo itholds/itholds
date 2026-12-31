@@ -60,11 +60,11 @@ Remove the scoped tools individually with `npm uninstall --global @itholds/cli` 
 Download the archive and SHA256SUMS from the same [GitHub release](https://github.com/itholds/itholds/releases) into a separate empty directory for each tool. Use the version printed on the downloaded archive. From the download directory run the matching command.
 
 ```sh
-# cli-v0.3.0
+# cli-v0.3.1
 sha256sum -c SHA256SUMS &&
   npm install -g --offline \
     --ignore-scripts \
-    ./itholds-cli-0.3.0.tgz
+    ./itholds-cli-0.3.1.tgz
 ```
 
 ```sh

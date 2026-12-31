@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync,
+import { copyFileSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync,
   statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -81,6 +81,52 @@ test("launch rejects invalid options, missing assets, linked roots and invalid n
   expect(run("canvas", folder).status).toBe(2);
   ui = join(root, "missing");
   expect(run("canvas", folder).status).toBe(2);
+});
+
+// Lay out an installed package whose static files are hard links into a
+// package store, as pnpm and Bun do, then launch it without an override.
+function packaged() {
+  const store = join(root, "store"), pkg = join(root, "pkg"), assets = join(pkg, "canvas");
+  mkdirSync(store);
+  mkdirSync(assets, { recursive: true });
+  copyFileSync(cli, join(pkg, "itholds.cjs"));
+  for (const [name, text] of [["index.html", "<title>Packaged</title>"], ["app.js", "void 1"], ["app.css", "a {}"]]) {
+    writeFileSync(join(store, name), text);
+    linkSync(join(store, name), join(assets, name));
+  }
+  const { ITHOLDS_CANVAS_DIR: _, ...clean } = process.env;
+  const run = () => spawnSync("node", [join(pkg, "itholds.cjs"), "canvas", folder, "--no-open"],
+    { env: clean, encoding: "utf8", timeout: 2000 });
+  return { store, assets, run, clean, bin: join(pkg, "itholds.cjs") };
+}
+
+test("serves a packaged bundle hard-linked from a package store", async () => {
+  const { assets, clean, bin } = packaged();
+  expect(statSync(join(assets, "app.js")).nlink).toBe(2);
+  proc = spawn("node", [bin, "canvas", folder, "--no-open"], { env: clean });
+  const [data] = await once(proc.stdout!, "data");
+  origin = new URL(data.toString().trim()).origin;
+  expect(await (await fetch(origin)).text()).toContain("Packaged");
+  expect(await (await fetch(origin + "/app.js")).text()).toBe("void 1");
+  expect((await fetch(origin + "/a.md")).status).toBe(404);
+});
+
+test("refuses hard-linked overrides, links into the notes folder and symlinked packaged files", () => {
+  const { store, assets, run } = packaged();
+  linkSync(join(ui, "app.js"), join(root, "ui-link"));
+  const override = spawnSync("node", [cli, "canvas", folder, "--no-open"], { env: env(), encoding: "utf8", timeout: 2000 });
+  expect(override.status).toBe(2);
+  expect(override.stderr).toContain("Missing or unsafe canvas bundle");
+  linkSync(join(store, "app.js"), join(folder, "copy.js"));
+  const linked = run();
+  expect(linked.status).toBe(2);
+  expect(linked.stderr).toContain("Missing or unsafe canvas bundle");
+  unlinkSync(join(folder, "copy.js"));
+  unlinkSync(join(assets, "app.css"));
+  symlinkSync(join(store, "app.css"), join(assets, "app.css"));
+  expect(run().stderr).toContain("Missing or unsafe canvas bundle");
+  unlinkSync(join(assets, "app.css"));
+  expect(run().stderr).toContain("Missing or unsafe canvas bundle");
 });
 
 test("only approved static files and authenticated same-origin API requests", async () => {

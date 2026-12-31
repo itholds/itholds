@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { lstatSync, readFileSync, realpathSync } from "node:fs";
+import { closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
 import { dirname, join, resolve, sep } from "node:path";
 import { proposals } from "./proposals";
@@ -14,16 +14,32 @@ const mime = {
 
 // Snapshot the trusted distribution once. A request never becomes a filesystem path.
 function assets(vault: string) {
-  const dir = resolve(process.env.ITHOLDS_CANVAS_DIR || join(dirname(realpathSync.native(process.argv[1])), "canvas"));
+  const override = process.env.ITHOLDS_CANVAS_DIR;
+  const dir = resolve(override || join(dirname(realpathSync.native(process.argv[1])), "canvas"));
   const root = realpathSync.native(dir);
   if (root === vault || root.startsWith(vault + sep) || vault.startsWith(root + sep) ||
       !lstatSync(dir).isDirectory()) throw Error();
+  const key = (s: { dev: bigint; ino: bigint }) => s.dev + ":" + s.ino;
+  const entries = new Set(readdirSync(vault).map(name => key(lstatSync(join(vault, name), { bigint: true }))));
   const files = new Map<string, { type: string; bytes: Buffer }>();
   for (const [name, type] of Object.entries(mime)) {
     const path = join(root, name);
-    const stat = lstatSync(path);
-    if (!stat.isFile() || stat.nlink !== 1 || realpathSync.native(path) !== path) throw Error();
-    files.set("/" + name, { type, bytes: readFileSync(path) });
+    const stat = lstatSync(path, { bigint: true });
+    if (!stat.isFile() || realpathSync.native(path) !== path) throw Error();
+    // pnpm and Bun hard-link installed files from their package store. Accept
+    // that for the packaged bundle only, never for an override, and never for
+    // a file that is also an entry of the notes folder.
+    if (stat.nlink !== 1n && (override || entries.has(key(stat)))) throw Error();
+    const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+    try {
+      const before = fstatSync(fd, { bigint: true });
+      if (key(before) !== key(stat) || !before.isFile()) throw Error();
+      const bytes = readFileSync(fd);
+      const after = fstatSync(fd, { bigint: true });
+      if (bytes.length !== Number(after.size) || after.size !== before.size ||
+          after.mtimeNs !== before.mtimeNs) throw Error();
+      files.set("/" + name, { type, bytes });
+    } finally { closeSync(fd); }
   }
   return files;
 }

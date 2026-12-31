@@ -81,6 +81,7 @@ If a save stops with a `.itholds-canvas` directory left behind, stop all canvas 
 ## Troubleshooting
 
 - **No claims** — Check that the folder contains UTF-8 `.md` files with claim frontmatter. The CLI skips hidden entries and ordinary prose.
+- **Missing or unsafe canvas bundle** — CLI 0.3.0 and earlier refuse the canvas when pnpm or Bun installed the package, including `pnpm dlx` and `bunx`, because those tools hard-link files from their package store. Upgrade to 0.3.1 or later. The canvas still refuses a bundle inside or around the notes folder, symlinked files, a hard-linked `ITHOLDS_CANVAS_DIR` build and any bundle file that is also an entry of the notes folder.
 - **Exit codes** — Success returns 0. With `--strict`, unresolved findings or missing references return 1. Usage or input errors return 2. See `itholds --help`.
 - **Privacy** — Use a disposable folder without symlinks. The check and impact commands read recursively. Review paths and claim data before sharing reports.
 

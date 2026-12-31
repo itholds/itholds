@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { cpSync, readFileSync, readdirSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -9,13 +9,10 @@ import { version } from "./package.json";
 
 const tmp = mkdtempSync(join(tmpdir(), "itholds-mcp-"));
 const server = join(tmp, "package/dist/itholds-mcp.cjs");
-const sourceServer = join(tmp, "source.cjs");
 const cli = join(tmp, "cli.cjs");
 beforeAll(() => {
   execFileSync("bun", ["pm", "pack", "--destination", tmp], { cwd: import.meta.dir });
   execFileSync("tar", ["-xzf", join(tmp, `itholds-mcp-${version}.tgz`), "-C", tmp]);
-  execFileSync("bun", ["build", "server.ts", "--target=node", "--format=cjs", "--outfile", sourceServer],
-    { cwd: import.meta.dir });
   execFileSync("bun", ["build", "../cli/cli.ts", "--target=node", "--format=cjs", "--outfile", cli],
     { cwd: import.meta.dir });
 });
@@ -96,8 +93,15 @@ const rain = "---\r\ntags: [field]\r\ntitle: 'Rain'\r\nid: rain\r\nclaim: It rai
 const soil = { id: "wet", title: "Soil", claim: "The soil is wet.", body: "Soil report" };
 const support = { from: "rain", link: { type: "supports", to: "wet" } };
 
+function review(root: string, token: string, decision = "yes", options: string[] = []) {
+  const result = spawnSync("python3", [join(import.meta.dir, "review-test.py"), token, decision,
+    "node", ...options, server, "--review", root], { cwd: root, encoding: "utf8", timeout: 10000 });
+  if (result.error) throw result.error;
+  return result;
+}
+
 for (const command of ["node", "bun"]) {
-  test(`reviewed by hand, written by ${command}`, async () => {
+  test(`packed proposals, rejection and exact local approval via ${command}`, async () => {
     const root = join(tmp, command + "-write");
     const dir = join(root, "garden");
     mkdirSync(dir, { recursive: true });
@@ -105,35 +109,39 @@ for (const command of ["node", "bun"]) {
     writeFileSync(file, rain);
     writeFileSync(join(root, "scratch.md"), "Shopping list");
     const client = new Client({ name: "test", version });
-    const call = (name: string, args: object) => client.callTool({ name, arguments: { ...args } });
-    await client.connect(new StdioClientTransport({ command, args: [sourceServer, "--write", root], cwd: tmp }));
+    const call = (name: string, args: object = {}) => client.callTool({ name, arguments: { ...args } });
+    await client.connect(new StdioClientTransport({ command, args: [server, "--propose", root], cwd: tmp }));
     try {
       const { tools } = await client.listTools();
-      expect(tools.filter(t => !t.annotations?.readOnlyHint).map(t => t.name).sort()).toEqual(["add_link", "create_claim"]);
-      for (const bad of [{ itholdsAccepted: true }, { itholdsReview: false }, { links: [] },
-        { id: "../escape" }, { id: "scratch" }, { id: "rain" }, { path: "elsewhere" }]) {
-        expect((await call("create_claim", { ...soil, ...bad })).isError).toBe(true);
-      }
-      expect(readFileSync(join(root, "scratch.md"), "utf8")).toBe("Shopping list");
-      expect((await call("add_link", support)).isError).toBe(true);
-      writeFileSync(file, rain.replace("[]", "[{type: supports, to: wet}]"));
-      expect((await call("check", {})).structuredContent).toHaveProperty("missingReferences");
-      const created = (await call("create_claim", soil)).structuredContent;
-      expect(created).toMatchObject({ itholdsReview: true, reviewWarning: expect.stringContaining("already count") });
-      expect(created).not.toHaveProperty("missingReferences");
-      expect((await call("check", {})).structuredContent).not.toHaveProperty("missingReferences");
-      writeFileSync(file, rain);
-      expect((await call("create_claim", soil)).isError).toBe(true);
-      for (const bad of [{ link: { type: "contradicts", to: "rain" } }, { itholdsReview: false }, { link: { ...support.link, itholdsReview: false } },
-        { link: { ...support.link, label: "oops" } }, { from: "../rain" }]) {
-        expect((await call("add_link", { ...support, ...bad })).isError).toBe(true);
-      }
+      expect(tools.every(t => t.annotations?.readOnlyHint)).toBe(true);
+      expect(tools.map(t => t.name).sort()).toEqual(["check", "find_gaps", "impact", "list_claims",
+        "propose_claim", "propose_connect", "propose_disconnect", "propose_edit", "propose_premise", "read_claim"]);
+      for (const bad of [{ itholdsAccepted: true }, { itholdsReview: false }, { links: [] }, { approve: true },
+        { id: "../escape" }, { id: "scratch" }, { id: "rain" }, { path: "elsewhere" }])
+        expect((await call("propose_claim", { ...soil, ...bad })).isError).toBe(true);
+      expect((await call("propose_connect", support)).isError).toBe(true);
+      expect((await call("propose_edit", { id: "rain", claim: "It rained." })).isError).toBe(true);
+      const proposal = (await call("propose_claim", soil)).structuredContent as Record<string, unknown>;
+      expect(proposal.diff).toContain("+++ b/wet.md");
+      expect(proposal.before).toEqual((await call("check")).structuredContent);
+      const token = String(proposal.token);
+      expect((await call("apply", { token })).isError).toBe(true);
+      expect(spawnSync("node", [server, "--review", root], { input: token }).status).toBe(2);
+      expect(review(root, token, "no").stdout).toContain("Rejected");
+      expect(review(root, token + "x").status).toBe(2);
+      expect(readdirSync(root).sort()).toEqual(["garden", "scratch.md"]);
+      const approved = review(root, token);
+      expect(approved.stdout).toContain("Applied");
+      expect(proposal.after).toEqual((await call("check")).structuredContent);
+      expect(review(root, token).status).toBe(2);
+      for (const bad of [{ link: { type: "contradicts", to: "rain" } }, { itholdsReview: false },
+        { link: { ...support.link, itholdsReview: false } }, { link: { ...support.link, label: "oops" } }, { from: "../rain" }])
+        expect((await call("propose_connect", { ...support, ...bad })).isError).toBe(true);
+      const preview = (await call("propose_connect", support)).structuredContent as Record<string, unknown>;
       expect(readFileSync(file, "utf8")).toBe(rain);
-      const marked = { ...support.link, itholdsReview: true };
-      expect((await call("add_link", support)).structuredContent).toMatchObject({ link: marked, reviewWarning: expect.stringContaining("already count") });
-      expect(readFileSync(file, "utf8")).toBe(rain.replace("[]", JSON.stringify([marked])));
-      expect((await call("read_claim", { id: "rain" })).structuredContent).toMatchObject({ links: [{ itholdsReview: true }] });
-      expect((await call("read_claim", { id: "wet" })).structuredContent).toMatchObject({ itholdsReview: true });
+      expect(review(root, String(preview.token)).stdout).toContain("Applied");
+      expect(readFileSync(file, "utf8")).toBe(rain.replace("[]", JSON.stringify([{ ...support.link, itholdsReview: true }])));
+      expect((await call("propose_connect", support)).isError).toBe(true);
       for (const name of ["check", "impact"]) {
         const args = [cli, name, root, ...(name === "check" ? [] : ["rain"])];
         const report = JSON.parse(execFileSync("node", [...args, "--json"], { encoding: "utf8" }));
@@ -142,30 +150,59 @@ for (const command of ["node", "bun"]) {
           { id: "rain", file: "garden/rain.md", linkIndex: 0, ...support.link },
           { id: "wet", file: "wet.md" },
         ]);
-        if (name === "check") expect(report.summary.holds).toBe(2);
+        if (name === "check") {
+          expect(report.summary.holds).toBe(2);
+          expect(preview.after).toEqual(report);
+        }
         const output = execFileSync("node", args, { encoding: "utf8" });
         expect(output).toContain("Unreviewed: rain (garden/rain.md) links.0 supports → wet");
         expect(output).toContain("Unreviewed: wet (wet.md)");
       }
-      expect((await call("add_link", support)).isError).toBeFalsy();
-      expect(readFileSync(file, "utf8")).toBe(rain.replace("[]", `[${JSON.stringify(marked)}, ${JSON.stringify(marked)}]`));
-      const wet = join(root, "wet.md");
-      writeFileSync(wet, readFileSync(wet, "utf8").replace("itholdsReview: true", "itholdsReview: false"));
-      const block = rain.replace("links: []", "links:\r\n  - type: supports\r\n    to: wet");
-      writeFileSync(file, block);
-      expect((await call("check", {})).structuredContent).not.toHaveProperty("unreviewed");
-      const link = { type: "descriptive", to: "wet", label: "field: 🌱\nreport" };
-      expect((await call("add_link", { from: "rain", link })).isError).toBeFalsy();
-      expect(readFileSync(file, "utf8")).toBe(block.replace("to: wet", "to: wet\r\n  - " + JSON.stringify({ ...link, itholdsReview: true })));
+      const edit = (await call("propose_edit", { id: "rain", claim: "It poured." })).structuredContent as Record<string, unknown>;
+      expect(edit.after).toMatchObject({ startingPoints: [], summary: { gaps: 2 } });
+      expect(review(root, String(edit.token)).stdout).toContain("Applied");
+      expect(readFileSync(file, "utf8")).toContain("tags: [field]\r\ntitle: 'Rain'");
+      expect(readFileSync(file, "utf8")).toEndWith("Body  \r\n---\n");
+      const stale = (await call("propose_disconnect", support)).structuredContent as Record<string, unknown>;
+      writeFileSync(join(root, "scratch.md"), "Updated list");
+      expect(review(root, String(stale.token)).stdout).toContain("Stale");
       symlinkSync(file, join(root, "alias.md"));
-      expect((await call("add_link", support)).isError).toBe(true);
-      expect((await call("create_claim", { ...soil, id: "new" })).isError).toBe(true);
+      expect(review(root, String(stale.token)).status).toBe(2);
+      expect((await call("propose_disconnect", support)).isError).toBe(true);
       expect(readdirSync(dir)).toEqual(["rain.md"]);
     } finally {
       await client.close();
     }
-  }, 15000);
+  }, 30000);
 }
+
+test("ferry gap, proposed premise and typed link round trip", async () => {
+  const root = join(tmp, "ferry");
+  cpSync(join(import.meta.dir, "../../sample-vault"), root, { recursive: true });
+  const client = new Client({ name: "test", version });
+  const call = async (name: string, args = {}) => (await client.callTool({ name, arguments: args })).structuredContent as Record<string, unknown>;
+  await client.connect(new StdioClientTransport({ command: "node", args: [server, "--propose", root] }));
+  try {
+    expect(await call("find_gaps")).toMatchObject({ gaps: [{ id: "sign", blocked: [["notice"]] }] });
+    async function approve(name: string, args: object) {
+      const proposal = await call(name, args);
+      expect(proposal.before).toEqual(await call("check"));
+      expect(review(root, String(proposal.token)).stdout).toContain("Applied");
+      expect(proposal.after).toEqual(await call("check"));
+      expect(proposal.after).toEqual(JSON.parse(execFileSync("node", [cli, "check", root, "--json"], { encoding: "utf8" })));
+    }
+    const edge = { from: "notice", link: { type: "supports", to: "sign" } };
+    await approve("propose_disconnect", edge);
+    await approve("propose_connect", edge);
+    await approve("propose_premise", { id: "dock", title: "Dock", claim: "The dock is open.", to: "sign" });
+    expect(await call("check")).toMatchObject({ summary: { gaps: 2 }, startingPoints: ["draft", "fare", "notice"] });
+    expect(await call("read_claim", { id: "dock" })).toMatchObject({ itholdsReview: true, links: [{ type: "supports" }] });
+    await approve("propose_edit", { id: "dock", title: "West dock", body: "Verify with harbor staff." });
+    expect(await call("read_claim", { id: "dock" })).toMatchObject({ title: "West dock", body: "Verify with harbor staff." });
+  } finally {
+    await client.close();
+  }
+}, 30000);
 
 test("concurrent changes during staging or the final scan abort safely", async () => {
   const root = join(tmp, "race");
@@ -198,9 +235,10 @@ test("concurrent changes during staging or the final scan abort safely", async (
     writeFileSync(file, rain);
     writeFileSync(join(root, "action"), action);
     const client = new Client({ name: "test", version });
-    await client.connect(new StdioClientTransport({ command: "node", args: ["--require", hook, sourceServer, "--write", root], cwd: root }));
+    await client.connect(new StdioClientTransport({ command: "node", args: [server, "--propose", root], cwd: root }));
     try {
-      expect((await client.callTool({ name: "add_link", arguments: support })).isError).toBe(true);
+      const proposal = await client.callTool({ name: "propose_connect", arguments: support });
+      expect(review(root, String((proposal.structuredContent as Record<string, unknown>).token), "yes", ["--require", hook]).status).toBe(2);
       expect(readFileSync(file, "utf8")).toBe(rain + (action === "edit" ? "editor" : ""));
       if (action === "replace") {
         expect(readFileSync(stage, "utf8")).toBe("foreign");

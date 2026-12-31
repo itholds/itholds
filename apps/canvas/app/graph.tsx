@@ -104,7 +104,7 @@ type Props = {
   active: string;
   findings: Record<string, Finding>;
   open: (id: string) => void;
-  move: (id: string, p: Point) => void;
+  move: (id: string, p: Point, nudge?: boolean) => void;
   add: (p?: Point) => void;
   pan: boolean;
 };
@@ -303,10 +303,14 @@ export function Graph({
                   if (!Object.hasOwn(delta, e.key)) return;
                   e.preventDefault();
                   const [x, y] = delta[e.key];
-                  move(c.id, {
-                    x: Math.max(8, positions[c.id].x + x),
-                    y: Math.max(8, positions[c.id].y + y),
-                  });
+                  move(
+                    c.id,
+                    {
+                      x: Math.max(8, positions[c.id].x + x),
+                      y: Math.max(8, positions[c.id].y + y),
+                    },
+                    true,
+                  );
                 }}
               >
                 <svg className="contour" aria-hidden>

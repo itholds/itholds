@@ -42,6 +42,12 @@ cd apps/canvas
 node tests/paired.mjs ../../packages/cli/dist/itholds.cjs ../../packages/mcp/dist/itholds-mcp.cjs
 ```
 
+To test proposal review with an MCP server running `--propose` against a temporary copy of the synthetic ferry notes, pass the CLI bundle and an MCP executable or bundle, plus an optional directory for screenshots. The test covers session and origin guards, reject, accept, replay, tokens from another folder, stale previews and the unsaved-draft guard, in light and dark on desktop and mobile.
+
+```sh
+node tests/proposals.mjs ../../packages/cli/dist/itholds.cjs ../../packages/mcp/dist/itholds-mcp.cjs
+```
+
 ## Distribution
 
 The workspace is private to the package manager. Its build produces five files in `dist/` for the CLI to package together. They are `index.html`, `app.js`, `app.css`, `LICENSE` and `THIRD-PARTY-NOTICES.txt`. The editor requires the CLI session and API.

@@ -58,6 +58,15 @@ The first command opens your browser. Both commands print a private URL and serv
 
 The canvas reads visible top-level UTF-8 `.md` files only. Use a flat folder so that the recursive `check` command sees the same claims. Ordinary Markdown stays out of the map. Use distinct filenames up to 255 UTF-8 bytes including the extension. Symlinks and hard links to notes, invalid claim metadata, files over 8 MiB or more than 32 MiB of Markdown prevent opening. Each save request is limited to 32 MiB of JSON. Browser layout storage is scoped to the origin and folder and may reset on a new launch.
 
+### Review agent proposals
+
+An agent connected to `itholds-mcp --propose <folder>` cannot write. It returns a proposal token instead. To review it in the canvas, open the canvas on the same folder, choose **Review proposal** and paste the token. The canvas rebuilds the proposal from the current files and shows the file, its Markdown diff, any claim whose verdict changes, and folder totals before and after. Nothing is written until you choose **Accept and write**. **Reject** leaves the folder unchanged.
+
+- Accept stays disabled while the board has unsaved or paused edits, so a proposal never overwrites your draft. Save, retry or export first.
+- Each preview opens one single-use review in the running CLI. Accepting rebuilds the proposal again and checks that the folder revision is still the one you reviewed. A token from another folder, a token already applied or any Markdown change during review is refused. Ask the agent for a fresh proposal.
+- The agent has no approval tool, and the browser session token never reaches it. Keep the canvas URL, this browser and your terminal away from the agent. An agent that controls your OS account could bypass any review.
+- `itholds-mcp --review <folder>` in a trusted terminal remains available and applies the same checks. Direct edits from the default `itholds-mcp <folder>` mode appear in the canvas like any other outside change, and `--read-only` never writes.
+
 ### Conflicts and recovery
 
 If another editor changes a note while you have unsaved work, choose **Export draft** before **Load disk**. Compare the Markdown in the ZIP with the current files and reapply the edits you want. Reloading the same tab can recover a draft while the server is running and the folder is readable. Drafts use unencrypted browser session storage. If storage fails, export before leaving.

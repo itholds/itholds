@@ -302,6 +302,78 @@ try {
   await press("Control+z");
   await page.waitForTimeout(800);
   expect(read("fare")).toBe(outside);
+  // One-click layout moves only positions, stays in the browser and is a
+  // single undo step.
+  for (const [id, to] of [
+    ["loop-a", "loop-b"],
+    ["loop-b", "loop-a"],
+  ])
+    write(
+      id,
+      `---\nid: ${id}\ntitle: Loop\nclaim: A synthetic support cycle.\nlinks:\n  - type: supports\n    to: ${to}\n  - type: descriptive\n    to: fare\n    label: ${"a very long synthetic label ".repeat(8).trim()}\n---\n`,
+    );
+  await expect(atom("loop-b")).toBeVisible({ timeout: 6000 });
+  const ids = ["draft", "fare", "notice", "sign", "loop-a", "loop-b"];
+  const where = () =>
+    Promise.all(
+      ids.map((id) =>
+        atom(id).evaluate((el) => [el.style.left, el.style.top].join()),
+      ),
+    );
+  const files = () => ids.map(read).join("\n");
+  const manual = await where();
+  const contents = files();
+  const writes = puts.length;
+  const arrangeButton = page.getByLabel("Arrange notes", { exact: true });
+  await arrangeButton.click();
+  const arranged = await where();
+  expect(arranged).not.toEqual(manual);
+  const row = async (id) =>
+    parseInt(await atom(id).evaluate((el) => el.style.top));
+  expect(await row("sign")).toBeGreaterThan(await row("notice"));
+  await expect(page.getByText(/^Arranged \d notes/)).toBeAttached();
+  expect(await row("loop-b")).toBeGreaterThan(await row("loop-a"));
+  const boxes = await page
+    .locator(".atom")
+    .evaluateAll((els) =>
+      els.map((el) => [
+        el.offsetLeft,
+        el.offsetTop,
+        el.offsetWidth,
+        el.offsetHeight,
+      ]),
+    );
+  for (const [i, [x, y, w, h]] of boxes.entries())
+    for (const [u, v] of boxes.slice(i + 1))
+      expect(Math.abs(x - u) >= w || Math.abs(y - v) >= h).toBe(true);
+  expect(
+    await viewport.evaluate((el) => [el.scrollLeft, el.scrollTop]),
+  ).toEqual([0, 0]);
+  await shot("arranged-light");
+  await undo.click();
+  expect(await where()).toEqual(manual);
+  await redo.click();
+  expect(await where()).toEqual(arranged);
+  // Arranging an arranged map adds no step, so one undo restores the manual layout.
+  await arrangeButton.click();
+  await expect(page.getByText("Notes are already arranged.")).toBeAttached();
+  await undo.click();
+  expect(await where()).toEqual(manual);
+  await redo.click();
+  await page.waitForTimeout(900);
+  expect(puts.length).toBe(writes);
+  expect(files()).toBe(contents);
+  await page.reload();
+  await expect(status).toContainText("Saved");
+  expect(await where()).toEqual(arranged);
+  await expect(undo).toBeDisabled();
+  const theme = () =>
+    page.evaluate(() => document.documentElement.dataset.theme);
+  const light = (await theme()) === "light";
+  if (light) await page.locator("#theme").click();
+  expect(await theme()).toBe("dark");
+  await shot("arranged-dark");
+  if (light) await page.locator("#theme").click();
   // The entire board must remain recoverable when a different note conflicts.
   const longNames = ["x".repeat(178), "y".repeat(252), "界".repeat(84)];
   for (const [i, name] of longNames.entries())
@@ -380,6 +452,8 @@ try {
   await shot("page-mobile-dark");
   await page.getByRole("button", { name: "Close page" }).click();
   await expect(atom("notice")).toHaveAttribute("aria-pressed", "true");
+  const arrangeBox = await arrangeButton.boundingBox();
+  expect(arrangeBox.width >= 44 && arrangeBox.height >= 44).toBe(true);
   expect(read("outside")).toBe("ordinary Markdown");
   expect(read("sign")).toBe(disk);
   expect(external).toEqual([]);
@@ -388,7 +462,7 @@ try {
     await page.evaluate(() => localStorage.getItem("itholds.canvas.v1")),
   ).toBeNull();
   console.log(
-    "Passed paired folder launch, keyboard, layout, note pages, link following, view switching, grouped undo and redo, stale undo, CLI, reload, external edits, conflict recovery, mobile and local requests.",
+    "Passed paired folder launch, keyboard, layout, note pages, link following, view switching, grouped undo and redo, stale undo, automatic layout, CLI, reload, external edits, conflict recovery, mobile and local requests.",
   );
 } finally {
   await browser.close();

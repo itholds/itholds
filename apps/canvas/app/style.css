@@ -392,8 +392,7 @@ aside {
   max-height: 75%;
   overflow: auto;
 }
-.rail button:nth-child(3),
-.rail button:nth-child(6) {
+.rail .split {
   border-top: 1px solid var(--rule);
 }
 .zoom {

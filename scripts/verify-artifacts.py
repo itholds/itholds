@@ -10,6 +10,8 @@ from pathlib import Path
 PACKAGES = Path("packages")
 NOTICES = "THIRD-PARTY-NOTICES.txt"
 LEGAL = {"LICENSE", NOTICES}
+CANVAS = Path("apps/canvas")
+ASSETS = LEGAL | {"app.js", "app.css", "index.html"}
 SHARED = ("yaml", "zod")
 SERVER = (
     "@modelcontextprotocol/sdk", "ajv", "ajv-formats", "fast-deep-equal",
@@ -115,13 +117,28 @@ def compare(source, data):
 
 def verify_archive(archive, package, binary, packer):
     expected = LEGAL | {"package.json", "README.md", f"dist/{binary}.cjs"}
+    if package == "cli":
+        expected.update(f"dist/canvas/{name}" for name in ASSETS)
+        for folder in (CANVAS / "dist", PACKAGES / "cli/dist/canvas"):
+            if folder.is_symlink() or {p.name for p in folder.iterdir()} != ASSETS:
+                raise SystemExit(f"Unexpected canvas distribution in {folder}")
+        compare(CANVAS / "LICENSE", (PACKAGES / "cli/LICENSE").read_bytes())
+        for name in ASSETS:
+            data = (CANVAS / "dist" / name).read_bytes()
+            if not data or any(marker in data for marker in
+                               (str(Path.cwd()).encode(), b"/Users/", b"/home/", b"sourceMappingURL=")):
+                raise SystemExit(f"Check offline canvas asset {name}")
+            if name in LEGAL | {"index.html"}:
+                compare(CANVAS / name, data)
+            compare(CANVAS / "dist" / name, data)
+            compare(PACKAGES / "cli/dist/canvas" / name, data)
     with tarfile.open(archive, "r:gz") as bundle:
         for member in bundle:
             path = member.name.removeprefix("package/")
             if member.name != f"package/{path}" or not member.isfile() or path not in expected:
                 raise SystemExit(f"{archive}: unexpected entry {member.name!r}")
             expected.remove(path)
-            mode = 0o755 if path.startswith("dist/") else 0o644
+            mode = 0o755 if path == f"dist/{binary}.cjs" else 0o644
             if member.mode != mode:
                 raise SystemExit(f"{archive}: unexpected mode on {path}")
             source = PACKAGES / package / path

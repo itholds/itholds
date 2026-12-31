@@ -1,11 +1,15 @@
 #!/usr/bin/env node
 import { parseArgs } from "node:util";
 import { load, report, stateGuide, type Finding } from "itholds-engine";
+import { canvas } from "./canvas";
 import { version } from "./package.json";
 
 const help = `Usage
+  itholds canvas <folder> [--no-open]
   itholds check <folder> [options]
   itholds impact <folder> <id> [options]
+
+Open a local autosaving canvas. Use --no-open to print the private URL only.
 
 Check claims or preview removal without editing notes.
   --accept <id>  Replace saved starting points (repeat for multiple IDs)
@@ -41,6 +45,7 @@ function run() {
     args: process.argv.slice(2),
     allowPositionals: true,
     options: {
+      "no-open": { type: "boolean" },
       help: { type: "boolean" }, version: { type: "boolean" },
       strict: { type: "boolean" }, json: { type: "boolean" },
       none: { type: "boolean" }, accept: { type: "string", multiple: true },
@@ -51,6 +56,12 @@ function run() {
     return 0;
   }
   const [command, folder, id] = positionals;
+  if (command === "canvas") {
+    if (!folder || positionals.length !== 2 || Object.keys(values).some(key => key !== "no-open")) throw Error(help);
+    canvas(folder, !!values["no-open"]);
+    return 0;
+  }
+  if (values["no-open"]) throw Error(help);
   if (!folder || !(command === "check" && positionals.length === 2 ||
       command === "impact" && positionals.length === 3 && id)) throw Error(help);
   if (values.none && values.accept) throw Error("Choose either --none or --accept");

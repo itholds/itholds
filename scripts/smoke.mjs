@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import { createInterface } from "node:readline";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { runInNewContext } from "node:vm";
@@ -13,6 +15,34 @@ const cli = prefix + "/bin/itholds";
 const server = prefix + "/bin/itholds-mcp";
 const version = product => JSON.parse(readFileSync(`packages/${product}/package.json`)).version;
 assert.equal(execFileSync(cli, ["--version"], { cwd }).toString().trim(), version("cli"));
+// Exercise the installed package without a development bundle override.
+const canvas = spawn(cli, ["canvas", vault, "--no-open"], {
+  cwd, env: { ...process.env, ITHOLDS_CANVAS_DIR: "" }, stdio: ["ignore", "pipe", "inherit"],
+});
+const stopped = once(canvas, "exit");
+const timeout = setTimeout(() => canvas.kill("SIGKILL"), 15000);
+try {
+  const lines = createInterface({ input: canvas.stdout });
+  const { value } = await lines[Symbol.asyncIterator]().next();
+  assert.ok(value, "Canvas server failed to start");
+  const { origin, hash } = new URL(value);
+  for (const name of ["index.html", "app.js", "app.css"]) {
+    const response = await fetch(origin + (name === "index.html" ? "/" : "/" + name));
+    assert.equal(response.status, 200);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), readFileSync("apps/canvas/dist/" + name));
+  }
+  const response = await fetch(origin + "/api/map", {
+    headers: { Authorization: "Bearer " + hash.slice("#session=".length) },
+  });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).files.length, 4);
+} finally {
+  canvas.kill();
+  const [code] = await stopped;
+  clearTimeout(timeout);
+  assert.equal(code, 0);
+}
+
 const denied = spawnSync(server, ["--write", vault], {
   cwd, timeout: 5000, env: { ...process.env, ITHOLDS_SOURCE_WRITES: "enabled" },
 });

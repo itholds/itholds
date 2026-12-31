@@ -8,6 +8,11 @@
   },
   "files": [
     "dist/itholds.cjs",
+    "dist/canvas/index.html",
+    "dist/canvas/app.js",
+    "dist/canvas/app.css",
+    "dist/canvas/LICENSE",
+    "dist/canvas/THIRD-PARTY-NOTICES.txt",
     "LICENSE",
     "THIRD-PARTY-NOTICES.txt"
   ],
@@ -15,7 +20,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "bun build cli.ts --target=node --format=cjs --metafile=build-meta.json --outfile=dist/itholds.cjs && chmod +x dist/itholds.cjs",
+    "build": "bun build cli.ts --target=node --format=cjs --metafile=build-meta.json --outfile=dist/itholds.cjs && chmod +x dist/itholds.cjs && bun run --cwd ../../apps/canvas build && mkdir -p dist/canvas && cp ../../apps/canvas/dist/* dist/canvas/",
     "prepack": "bun run build",
     "test": "bun run build && bun test",
     "check": "tsc --noEmit"
@@ -25,7 +30,7 @@
     "typescript": "5.9.3",
     "itholds-engine": "workspace:*"
   },
-  "description": "Check linked Markdown claims locally from the command line.",
+  "description": "Check and edit linked Markdown claims locally.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/itholds/itholds.git",

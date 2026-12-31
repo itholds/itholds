@@ -30,7 +30,7 @@ bun packages/cli/cli.ts \
 
 **[Read-only MCP](../packages/mcp)** — Start `itholds-mcp --read-only` with the absolute path to the copy as its notes folder. Without `--read-only`, the server can write to the copy. Call `check` with `{}` to use the saved starting points. In the report, look for `sign` and its blocked support. Call `read_claim` with `{"id":"notice"}` and then `{"id":"draft"}` to inspect the two outgoing links.
 
-Expect four claims. The CLI and MCP reports count this guide as one skipped note. The state names and rules are provisional. **Holds** describes support given your starting points. Itholds cannot tell which timetable is correct.
+Expect four claims. The CLI and MCP reports count this guide as one skipped note. The four approved states are **Holds**, **Doesn't hold**, **Conflict** and **Gap**. **Holds** describes support given your starting points. Itholds cannot tell which timetable is correct.
 
 ## 2. Trace the gap
 

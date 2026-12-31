@@ -1,6 +1,6 @@
 # Itholds CLI
 
-Edit linked Markdown claims offline with `itholds canvas`. Use `itholds check` and `itholds impact` for read-only reports.
+Edit linked Markdown claims offline with `itholds canvas`. Use `itholds check`, `itholds deps` and `itholds impact` for read-only reports.
 
 [Four-note example](https://github.com/itholds/itholds/tree/main/sample-vault) · [Note format](https://github.com/itholds/itholds/blob/main/packages/engine/SPEC.md) · [Checking rules](https://github.com/itholds/itholds/blob/main/packages/engine/RULES.md)
 
@@ -39,6 +39,19 @@ itholds check . --accept notice \
 ```
 
 Three claims hold. The draft remains in the report as **Doesn't hold**. A verdict reflects your links and starting points. It cannot establish truth.
+
+## Trace dependencies
+
+```sh
+itholds deps . sign
+itholds deps . sign --json
+```
+
+In the sample vault, `notice` appears upstream of `sign` even while the timetables conflict. The command follows full and joint support in both directions regardless of verdicts or starting points. It leaves files unchanged.
+
+Upstream claims support the selected claim. Downstream claims depend on it. Depth counts the fewest support steps, and `joint` marks a step that requires multiple premises on a shortest path. **Cycle** lists the members of the support cycle containing the selected claim, if any.
+
+The version 1 JSON report includes `id`, `upstream`, `downstream`, `edges` with their premises, and `cycle`. An unknown ID prints an error to stderr and exits with code 2.
 
 ## Local canvas
 
@@ -83,6 +96,6 @@ If a save stops with a `.itholds-canvas` directory left behind, stop all canvas 
 - **No claims** — Check that the folder contains UTF-8 `.md` files with claim frontmatter. The CLI skips hidden entries and ordinary prose.
 - **Missing or unsafe canvas bundle** — CLI 0.3.0 and earlier refuse the canvas when pnpm or Bun installed the package, including `pnpm dlx` and `bunx`, because those tools hard-link files from their package store. Upgrade to 0.3.1 or later. The canvas still refuses a bundle inside or around the notes folder, symlinked files, a hard-linked `ITHOLDS_CANVAS_DIR` build and any bundle file that is also an entry of the notes folder.
 - **Exit codes** — Success returns 0. With `--strict`, unresolved findings or missing references return 1. Usage or input errors return 2. See `itholds --help`.
-- **Privacy** — Use a disposable folder without symlinks. The check and impact commands read recursively. Review paths and claim data before sharing reports.
+- **Privacy** — Use a disposable folder without symlinks. The check, deps and impact commands read recursively. Review paths and claim data before sharing reports.
 
 Remove with `npm uninstall --global @itholds/cli`.

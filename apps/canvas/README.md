@@ -1,0 +1,43 @@
+# Local canvas
+
+Edit a flat folder of linked Markdown claims in a browser. The CLI serves the editor on loopback. The browser uses the same [engine](../../packages/engine) as the CLI for parsing, graph validation and verdicts. Assets are bundled locally.
+
+## Build and try it
+
+Use Bun 1.4.5 and Node 20+ from the repository root. These instructions require a CLI build with the canvas command.
+
+```sh
+bun install --frozen-lockfile --ignore-scripts
+bun run --cwd apps/canvas check
+bun run --cwd apps/canvas test
+bun run --cwd apps/canvas build
+bun run build
+folder=$(mktemp -d)
+cp sample-vault/*.md "$folder/"
+node packages/cli/dist/itholds.cjs canvas "$folder" --no-open
+```
+
+Open the printed link in a trusted local browser. Treat the link as a write credential. The editor removes the fragment and keeps the session in the tab for reloads. Keep terminal output and browser session data private. Stop the CLI with Ctrl+C when finished.
+
+Select the draft timetable and clear **Starting point**. The boarding sign should now show **Holds**. Wait for **Saved to folder** before closing. Edits save after 650 ms of inactivity. The editor verifies the parsed result after patching YAML values. Edited collections may use flow syntax. Unsupported edits such as changing fields in a flow-style root mapping pause saving.
+
+Folder mode hides unrelated Markdown and disables deletion, import and map replacement. Adding a note resets undo history. Layout stays in browser storage, keyed by origin and folder ID. A different port starts a fresh layout.
+
+While clean, the editor checks disk every two seconds. External changes reset undo history. If a save conflicts, use **Export draft** before **Load disk**, then reconcile the changes manually. **Retry** is available for transient failures or recovered work with a matching revision. While dirty, the tab keeps an unencrypted board snapshot in session storage. Recovery requires the same tab, running server and readable folder. If browser storage fails, export before leaving.
+
+## Browser regression
+
+After building the tools, install Playwright Chromium and run the paired test. It edits a temporary copy of the synthetic ferry notes, checks that requests stay local and compares the browser verdict with the CLI. To compare the read-only MCP response as well, supply both bundle paths.
+
+```sh
+bun x playwright install chromium
+bun run --cwd apps/canvas test:browser
+cd apps/canvas
+node tests/paired.mjs ../../packages/cli/dist/itholds.cjs ../../packages/mcp/dist/itholds-mcp.cjs
+```
+
+## Distribution
+
+The workspace is private to the package manager. Its build produces five files in `dist/` for the CLI to package together. They are `index.html`, `app.js`, `app.css`, `LICENSE` and `THIRD-PARTY-NOTICES.txt`. The editor requires the CLI session and API.
+
+First-party code is under the [MIT license](LICENSE). The CSS embeds unmodified [DM Sans](fonts/DM-Sans-OFL.txt) and [Caveat](fonts/Caveat-OFL.txt) WOFF2 files under SIL OFL 1.1. [Third-party notices](THIRD-PARTY-NOTICES.txt) include these licenses, Lucide and Feather icon terms, and the licenses of the bundled JavaScript and Tailwind CSS. The build compares notices with the browser bundle inputs and font licenses. After reviewing a dependency change, run `bun build.ts --update-notices` in this directory and inspect the diff.

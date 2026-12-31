@@ -6,12 +6,13 @@
     "packages/engine",
     "packages/cli",
     "packages/mcp",
-    "packages/obsidian"
+    "packages/obsidian",
+    "apps/canvas"
   ],
   "scripts": {
-    "check": "bun run --cwd packages/engine check && bun run --cwd packages/cli check && bun run --cwd packages/mcp check && bun run --cwd packages/obsidian check",
-    "test": "bun run --cwd packages/engine test && bun run --cwd packages/cli test && bun run --cwd packages/mcp test && bun run --cwd packages/obsidian test",
-    "build": "bun run --cwd packages/cli build && bun run --cwd packages/mcp build && bun run --cwd packages/obsidian build",
+    "check": "bun run --cwd apps/canvas check && bun run --cwd packages/engine check && bun run --cwd packages/cli check && bun run --cwd packages/mcp check && bun run --cwd packages/obsidian check",
+    "test": "bun run --cwd apps/canvas test && bun run --cwd packages/engine test && bun run --cwd packages/cli test && bun run --cwd packages/mcp test && bun run --cwd packages/obsidian test",
+    "build": "bun run --cwd apps/canvas build && bun run --cwd packages/cli build && bun run --cwd packages/mcp build && bun run --cwd packages/obsidian build",
     "verify": "bash scripts/verify.sh"
   }
 }

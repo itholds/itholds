@@ -63,9 +63,11 @@ try {
   async function open(context) {
     const page = await context.newPage();
     const errors = [];
-    page.on("pageerror", e => errors.push(e.message));
+    page.on("pageerror", e => errors.push(e.name));
     page.on("request", r => assert.equal(new URL(r.url()).origin, origin, "requests stay local"));
-    await page.goto(launch);
+    await page.goto(launch).catch(() => {
+      throw Error("Unable to load the CLI distribution");
+    });
     await expect(page.getByRole("status")).toContainText("Saved");
     return { page, errors };
   }

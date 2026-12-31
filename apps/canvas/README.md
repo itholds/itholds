@@ -37,25 +37,26 @@ While clean, the editor checks disk every two seconds. External changes and **Lo
 
 ## Browser regression
 
-After building the tools, install Playwright Chromium and run the paired test. It edits a temporary copy of the synthetic ferry notes, checks that requests stay local and compares the browser verdict with the CLI. To compare the read-only MCP response as well, supply both bundle paths.
+From the repository root, build the tools and run all three suites with the workspace’s pinned Playwright and Chromium. On Linux, add `--with-deps` before `chromium` if browser system dependencies are missing.
 
 ```sh
-bun x playwright install chromium
-bun run --cwd apps/canvas test:browser
+bun install --frozen-lockfile --ignore-scripts
+bun run build
 cd apps/canvas
+bun run playwright install chromium
+bun run test:browser
+```
+
+Each suite edits a temporary folder of synthetic notes. To run one suite at a time, stay in `apps/canvas`.
+
+- The paired test checks that requests stay local and compares the browser verdict with the CLI and read-only MCP server.
+- The dependency test compares withdrawal previews with `itholds impact --json` for every note, including joint support, contradiction and cycles.
+- The proposal test starts MCP with `--propose` and checks session and origin guards, rejection, acceptance, replay, cross-folder tokens, stale previews and unsaved drafts on desktop and mobile.
+
+```sh
 node tests/paired.mjs ../../packages/cli/dist/itholds.cjs ../../packages/mcp/dist/itholds-mcp.cjs
-```
-
-To test dependency tracing against a temporary synthetic folder with a joint group, a contradiction and a support cycle, pass a CLI bundle or installed `itholds` binary and an optional directory for screenshots. The test compares the withdrawal preview with `itholds impact --json` for every note and checks drafts, undo, Commands, both themes and mobile.
-
-```sh
-node tests/dependencies.mjs ../../packages/cli/dist/itholds.cjs
-```
-
-To test proposal review with an MCP server running `--propose` against a temporary copy of the synthetic ferry notes, pass the CLI bundle and an MCP executable or bundle, plus an optional directory for screenshots. The test covers session and origin guards, reject, accept, replay, tokens from another folder, stale previews and the unsaved-draft guard, in light and dark on desktop and mobile.
-
-```sh
-node tests/proposals.mjs ../../packages/cli/dist/itholds.cjs ../../packages/mcp/dist/itholds-mcp.cjs
+node tests/dependencies.mjs
+bun run test:proposals
 ```
 
 ## Distribution

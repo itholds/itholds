@@ -105,6 +105,94 @@ try {
       await client.close();
     }
   }
+  // Expanded note pages: read, follow typed links, edit and switch views.
+  const shots = process.env.ITHOLDS_SCREENSHOTS;
+  const shot = async (name) =>
+    shots && (await page.screenshot({ path: join(shots, name + ".png") }));
+  const view = (name) => page.getByRole("button", { name, exact: true });
+  const viewport = page.locator(".viewport");
+  const aside = page.locator("aside");
+  const statement = page.getByLabel("Statement", { exact: true });
+  const zoomLabel = page.locator(".zoom button").nth(1);
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await atom("sign").click();
+  await expect(view("Both")).toHaveAttribute("aria-pressed", "true");
+  const zoom = await zoomLabel.textContent();
+  await page.getByLabel("Expand page").click();
+  await expect(view("Page")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Collapse page")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(viewport).toBeHidden();
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  const rendered = page.getByLabel("Rendered note");
+  await expect(rendered.locator("a, img, script")).toHaveCount(0);
+  await shot("page-light");
+  await rendered.getByRole("button", { name: "harbor notice" }).click();
+  await expect(statement).toHaveValue("The noon ferry leaves from West Pier.");
+  await expect(page.locator("#page-title")).toBeFocused();
+  await expect(view("Page")).toHaveAttribute("aria-pressed", "true");
+  await expect(aside.locator(".reason h3")).toHaveText("Why it shows Holds");
+  const outgoing = aside.locator(".relation", { hasText: "Supports" });
+  await expect(outgoing.locator("h4")).toHaveText("Supports");
+  await expect(outgoing).toContainText("A supporter that holds");
+  await expect(aside.locator(".relation h4")).toContainText([
+    "Contradicted by",
+    "Supports",
+  ]);
+  await outgoing.getByRole("button", { name: /^sign/ }).click();
+  await expect(statement).toHaveValue(/^The boarding sign/);
+  await expect(
+    aside.locator(".relation", { hasText: "Supported by" }),
+  ).toContainText("notice");
+  await expect(aside.locator(".reason p")).toContainText("Supported by notice");
+  // Reading position survives a trip to the canvas.
+  await page.getByRole("button", { name: "Write", exact: true }).click();
+  await aside.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  const scrolled = await aside.evaluate((el) => el.scrollTop);
+  await shot("page-links-light");
+  expect(scrolled > 0).toBe(true);
+  await view("Canvas").click();
+  await expect(aside).toBeHidden();
+  await view("Page").click();
+  await expect(aside).toBeVisible();
+  expect(await aside.evaluate((el) => el.scrollTop)).toBe(scrolled);
+  // Edits on the page reach the canvas, and survive switching before saving.
+  await view("Both").click();
+  await atom("fare").click();
+  await page.getByLabel("Expand page").click();
+  await statement.fill("A single crossing costs three shells.");
+  const fareBody = page.getByLabel("Note body");
+  await fareBody.fill("The booth lists **one** price.");
+  await view("Canvas").click();
+  await expect(atom("fare")).toContainText("three shells");
+  await expect(atom("fare")).toHaveAttribute("aria-pressed", "true");
+  await view("Both").click();
+  await expect(statement).toHaveValue("A single crossing costs three shells.");
+  await expect(fareBody).toHaveValue("The booth lists **one** price.");
+  await expect(status).toContainText("Saved");
+  const fare = parseNote(read("fare"));
+  expect([fare.fields.claim, fare.body]).toEqual([
+    "A single crossing costs three shells.",
+    "The booth lists **one** price.",
+  ]);
+  // The canvas keeps its zoom and scroll position across views.
+  await viewport.evaluate((el) => el.scrollTo(30, 20));
+  const before = await viewport.evaluate((el) => [el.scrollLeft, el.scrollTop]);
+  await view("Page").click();
+  await view("Both").click();
+  await expect(zoomLabel).toHaveText(zoom);
+  expect(
+    await viewport.evaluate((el) => [el.scrollLeft, el.scrollTop]),
+  ).toEqual(before);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.locator("#theme").click();
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await shot("both-dark");
+  await page.locator("#theme").click();
+  await page.getByRole("button", { name: "Write", exact: true }).click();
+  await page.setViewportSize({ width: 1280, height: 720 });
   // The entire board must remain recoverable when a different note conflicts.
   const longNames = ["x".repeat(178), "y".repeat(252), "界".repeat(84)];
   for (const [i, name] of longNames.entries())
@@ -151,6 +239,25 @@ try {
     .fill("New synthetic note");
   await expect(status).toContainText("Saved");
   expect(read("A01")).toContain("New synthetic note");
+  await view("Canvas").click();
+  await atom("notice").click();
+  await expect(view("Page")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Expand page")).toBeHidden();
+  for (const name of ["Preview", "Page", "Canvas", "Close page"]) {
+    const box = await page
+      .getByRole("button", { name, exact: true })
+      .boundingBox();
+    expect(box.height >= 44 && box.width >= 44).toBe(true);
+  }
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await shot("page-mobile-dark");
+  await page.getByRole("button", { name: "Close page" }).click();
+  await expect(atom("notice")).toHaveAttribute("aria-pressed", "true");
   expect(read("outside")).toBe("ordinary Markdown");
   expect(read("sign")).toBe(disk);
   expect(external).toEqual([]);
@@ -159,7 +266,7 @@ try {
     await page.evaluate(() => localStorage.getItem("itholds.canvas.v1")),
   ).toBeNull();
   console.log(
-    "Passed paired folder launch, keyboard, layout, CLI, reload, external edits, conflict recovery, mobile and local requests.",
+    "Passed paired folder launch, keyboard, layout, note pages, link following, view switching, CLI, reload, external edits, conflict recovery, mobile and local requests.",
   );
 } finally {
   await browser.close();

@@ -35,9 +35,9 @@ Pass at most one mode before the folder. Unknown, repeated or conflicting option
 
 | Command | Tools | Writes |
 | --- | --- | --- |
-| `itholds-mcp <folder>` | Read tools, `find_gaps`, `add_claim`, `add_premise`, `edit_claim`, `connect_claims` | Yes, at once, one file per call |
-| `itholds-mcp --read-only <folder>` | `list_claims`, `read_claim`, `check`, `impact` | Never |
-| `itholds-mcp --propose <folder>` | Read tools, `find_gaps`, six `propose_*` tools | Never. Returns a token for terminal review |
+| `itholds-mcp <folder>` | Nine: the four read tools, `find_gaps`, `add_claim`, `add_premise`, `edit_claim` and `connect_claims` | Yes, at once, one file per call |
+| `itholds-mcp --read-only <folder>` | Four read tools: `list_claims`, `read_claim`, `check` and `impact` | Never |
+| `itholds-mcp --propose <folder>` | Ten: the four read tools, `find_gaps` and five `propose_*` tools | Never. Returns a token for terminal review |
 | `itholds-mcp --review <folder>` | None. Run this yourself in a terminal | One reviewed file after you type the code |
 
 Write tools are annotated `readOnlyHint: false`. `edit_claim` is also `destructiveHint: true` because it replaces text. Configure your client to ask before each call if you want to approve edits. No mode can delete notes or claims, and only reviewed proposals can remove links.
@@ -96,7 +96,7 @@ Use the printed paths in your client configuration and restart the client.
 
 To try unreleased changes, build from this checkout with Bun 1.4.5 (`bun install --frozen-lockfile --ignore-scripts && bun run --cwd packages/mcp build`), then use `node` as the command with `packages/mcp/dist/itholds-mcp.cjs` as the first argument.
 
-The server still makes no writes. With `--propose` it adds six tools. Try each example against the copy, reviewing each proposal separately.
+The server still makes no writes. With `--propose` it adds six tools to the four read tools: `find_gaps` and the five `propose_*` tools below. Try each example against the copy, reviewing each proposal separately.
 
 | Tool | Example input |
 | --- | --- |

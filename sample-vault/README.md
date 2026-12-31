@@ -28,7 +28,7 @@ bun packages/cli/cli.ts \
 
 **[Obsidian desktop](../packages/obsidian)** — Open the copy as a vault, enable the Itholds plugin and run **Itholds: Open claims** from the command palette. Open **sign.md** and follow **Harbor notice** under **Blocked by**, then **Draft timetable** under **Conflicts with**. The vault summary lists three findings. Open **fare.md** to see the claim that holds.
 
-**[Read-only MCP](../packages/mcp)** — Start the read-only Itholds server with the absolute path to the copy as its notes folder. Call `check` with `{}` to use the saved starting points. In the report, look for `sign` and its blocked support. Call `read_claim` with `{"id":"notice"}` and then `{"id":"draft"}` to inspect the two outgoing links.
+**[Read-only MCP](../packages/mcp)** — Start `itholds-mcp --read-only` with the absolute path to the copy as its notes folder. Without `--read-only`, MCP 0.2.0 can write to the copy. Call `check` with `{}` to use the saved starting points. In the report, look for `sign` and its blocked support. Call `read_claim` with `{"id":"notice"}` and then `{"id":"draft"}` to inspect the two outgoing links.
 
 Expect four claims. The CLI and MCP reports count this guide as one skipped note. The state names and rules are provisional. **Holds** describes support given your starting points. Itholds cannot tell which timetable is correct.
 

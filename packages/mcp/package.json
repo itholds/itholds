@@ -28,7 +28,7 @@
     "zod": "4.6.7",
     "itholds-engine": "workspace:*"
   },
-  "description": "Check linked Markdown claims locally over read-only MCP stdio, with opt-in proposals for terminal review.",
+  "description": "Check and edit linked Markdown claims locally over MCP stdio, with --read-only and terminal-reviewed --propose modes.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/itholds/itholds.git",

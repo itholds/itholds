@@ -10,7 +10,7 @@ After merging, verify the public main SHA and green checks. Run from the reposit
 
 ```sh
 product=cli
-version=0.3.0
+version=0.3.1
 commit=$(gh api repos/itholds/itholds/commits/main --jq .sha)
 echo "$commit"
 gh workflow run release.yml --ref main -f product="$product" -f version="$version" -f commit="$commit" -f mode=verify

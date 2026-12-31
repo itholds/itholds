@@ -8,15 +8,17 @@ Use Obsidian desktop 1.7.2+ and a disposable copy of the [sample vault](https://
 
 Community plugins run with broad access. Only enable code you trust. Itholds reads vault Markdown through the host API and has no network service of its own. It starts the separately installed CLI only when you open a local canvas, which then serves that folder on 127.0.0.1.
 
-Download [the plugin zip](https://github.com/itholds/itholds/releases/download/0.1.0/itholds-obsidian-0.1.0.zip) and [SHA256SUMS](https://github.com/itholds/itholds/releases/download/0.1.0/SHA256SUMS) into a separate empty directory. On Linux with `sha256sum` and `unzip`, run these commands there.
+Download [the plugin zip](https://github.com/itholds/itholds/releases/download/0.2.0/itholds-obsidian-0.2.0.zip) and [SHA256SUMS](https://github.com/itholds/itholds/releases/download/0.2.0/SHA256SUMS) into a separate empty directory. On Linux with `sha256sum` and `unzip`, run these commands there.
 
 ```sh
 sha256sum -c --ignore-missing \
   SHA256SUMS &&
-  unzip itholds-obsidian-0.1.0.zip
+  unzip itholds-obsidian-0.2.0.zip
 ```
 
 Confirm the zip reports **OK**. Move the extracted `itholds` folder into the test vault’s `.obsidian/plugins/`. Reload Obsidian and enable Itholds in **Community plugins**.
+
+Version 0.2.0 adds **Open in local canvas**, which needs `@itholds/cli` 0.2.0 or later. If the [releases page](https://github.com/itholds/itholds/releases) does not list plugin 0.2.0 yet, use 0.1.0 by replacing the version in the links and the unzip command above. To upgrade from 0.1.0, disable Itholds, replace the whole `itholds` folder with the new one and enable it again.
 
 ## Follow a conflict
 
@@ -43,7 +45,7 @@ Nothing runs until you choose a folder. Itholds starts the CLI directly without 
 - **Itholds CLI not found** — Install `@itholds/cli` 0.2.0 or later, or set its absolute path in the Itholds settings.
 - **No canvas command** — The CLI predates 0.2.0. Upgrade it.
 
-- **Missing command** — Check that `.obsidian/plugins/itholds/` directly contains main.js, manifest.json, styles.css, LICENSE and THIRD-PARTY-NOTICES.txt. You can also download these five files from the [same release](https://github.com/itholds/itholds/releases/tag/0.1.0) and verify them against its checksums.
+- **Missing command** — Check that `.obsidian/plugins/itholds/` directly contains main.js, manifest.json, styles.css, LICENSE and THIRD-PARTY-NOTICES.txt. You can also download these five files from the [same release](https://github.com/itholds/itholds/releases/tag/0.2.0) and verify them against its checksums.
 - **Unexpected findings** — Check for extra notes in the vault and compare the [original files](https://github.com/itholds/itholds/tree/main/sample-vault).
 
 Disable Itholds before replacing or removing its plugin folder.

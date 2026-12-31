@@ -1,7 +1,7 @@
 {
   "id": "itholds",
   "name": "Itholds",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "minAppVersion": "1.7.2",
   "description": "Check claims in your notes, trace their premises and preview what would change without a claim.",
   "author": "Itholds",

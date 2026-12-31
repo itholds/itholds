@@ -57,7 +57,7 @@ Remove the scoped tools individually with `npm uninstall --global @itholds/cli` 
 
 ### Obsidian desktop
 
-[Install the desktop plugin](packages/obsidian) in a test vault. Run **Itholds: Open claims** and open `sign.md` to trace the gap back to its source. With CLI 0.2.0 installed, right-click a folder and choose **Open in local canvas**. See [supported folders](packages/obsidian#open-the-local-canvas).
+[Install the desktop plugin](packages/obsidian) in a test vault. Run **Itholds: Open claims** and open `sign.md` to trace the gap back to its source. With plugin 0.2.0 and CLI 0.2.0 installed, right-click a folder and choose **Open in local canvas**. See [supported folders](packages/obsidian#open-the-local-canvas).
 
 ### Offline installation
 

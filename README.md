@@ -22,51 +22,45 @@ Use Node 20+ and npm for the command line or MCP. Linux is tested. macOS and Win
 
 The npm package is `@itholds/cli`. Run it with `itholds`.
 
-Canvas note pages, undo, layout, proposal review, the command palette and dependency tracing need **0.3.0**. Version 0.2.0 has the basic offline canvas, and 0.1.1 supports `check` and `impact` only. Check availability before installing. If the registry does not list 0.3.0, use a [local build](https://github.com/itholds/itholds#local-build) or a [verified release archive](#offline-installation).
-
-**Upgrading from `itholds@0.1.0`?** The old package was removed from npm. Confirm the new version is available or download its archive first. Then run `npm uninstall --global itholds` before installing the scoped package. Both install the same command.
-
 ```sh
-npm view @itholds/cli@0.3.0 version &&
-  npm install -g --ignore-scripts @itholds/cli@0.3.0 &&
-  itholds --version
+npm install -g --ignore-scripts @itholds/cli
+itholds --version
 ```
 
-Expect `0.3.0`. If npm reports `EEXIST`, check `command -v itholds` and `npm prefix --global` for another installation. Avoid forced overwrites.
+The second command prints the installed version. If npm reports `EEXIST`, check `command -v itholds` and `npm prefix --global` for another installation. Avoid forced overwrites.
 
 In a copy of the [sample vault](sample-vault), run `itholds check .` to see the conflicts, then `itholds impact . draft` to preview removing the draft. [CLI options and examples](packages/cli)
 
 ### Edit a local map
 
-With CLI 0.3.0, run `itholds canvas .` in a disposable copy of the sample vault. The bundled editor opens in your browser and autosaves changes to top-level Markdown files. Clear **Starting point** on the draft timetable and wait for **Saved to folder**. The boarding sign should now hold.
+Run `itholds canvas .` in a disposable copy of the sample vault. The bundled editor opens in your browser and autosaves changes to top-level Markdown files. Clear **Starting point** on the draft timetable and wait for **Saved to folder**. The boarding sign should now hold.
 
-Select the boarding sign and choose **Highlight dependencies** to see which notes it relies on, or **Preview withdrawing** on the draft to see what would change without editing anything. Press Ctrl+K, or ⌘K on a Mac, to search notes and run commands. Each note opens as a Markdown page with its typed links. Undo, one-click layout and browser review of `itholds-mcp --propose` proposals are also included.
+Select the boarding sign and choose **Highlight dependencies** to see which notes it relies on, or **Preview withdrawing** on the draft to see what would change without editing anything. Press Ctrl+K, or ⌘K on a Mac, to search notes and run commands. Each note opens as a Markdown page with its typed links. The canvas also has undo, one-click layout and browser review of `itholds-mcp --propose` proposals.
 
 Use `itholds canvas . --no-open` to print the private link without opening a browser. Keep the link private because it grants write access. Press Ctrl+C to stop. See [limits and recovery](packages/cli/README.md#local-canvas) before editing your own notes.
 
 ### MCP
 
 ```sh
-npm install -g --ignore-scripts \
-  @itholds/mcp@0.2.0
+npm install -g --ignore-scripts @itholds/mcp
 ```
 
-**Changed in MCP 0.2.0:** `itholds-mcp <folder>` now lets the agent create, edit and link claims directly in that folder, with no confirmation and no Git requirement. Add `--read-only` before the path for the four read-only tools of 0.1.0, or `--propose` to approve each edit yourself with `itholds-mcp --review` in a separate terminal. Existing 0.1.0 client entries start writing after the upgrade unless you add `--read-only`.
+**`itholds-mcp <folder>` lets the agent create, edit and link claims directly in that folder**, with no confirmation and no Git requirement. Add `--read-only` before the path for four tools that never write, or `--propose` to approve each edit yourself in the canvas or with `itholds-mcp --review` in a separate terminal.
 
-Set your client's stdio command to `itholds-mcp` with `--read-only` and the absolute path to the copy as arguments. Call `check` with `{}`. Clients may log or forward complete notes. [Modes, tools, review and upgrade notes](packages/mcp)
+Set your client's stdio command to `itholds-mcp` with `--read-only` and the absolute path to the copy as arguments. Call `check` with `{}`. Clients may log or forward complete notes. [Modes, tools and review](packages/mcp)
 
 Remove the scoped tools individually with `npm uninstall --global @itholds/cli` or `npm uninstall --global @itholds/mcp`.
 
 ### Obsidian desktop
 
-[Install the desktop plugin](packages/obsidian) in a test vault. Run **Itholds: Open claims** and open `sign.md` to trace the gap back to its source. With plugin 0.2.0 and CLI 0.2.0 installed, right-click a folder and choose **Open in local canvas**. See [supported folders](packages/obsidian#open-the-local-canvas).
+[Install the desktop plugin](packages/obsidian) in a test vault. Run **Itholds: Open claims** and open `sign.md` to trace the gap back to its source. With the CLI installed, right-click a folder and choose **Open in local canvas**. See [supported folders](packages/obsidian#open-the-local-canvas).
 
 ### Offline installation
 
-Download the archive and SHA256SUMS from the same [GitHub release](https://github.com/itholds/itholds/releases) into a separate empty directory for each tool. For the CLI, follow the migration steps above. Use the version printed on the downloaded archive. From the download directory run the matching command.
+Download the archive and SHA256SUMS from the same [GitHub release](https://github.com/itholds/itholds/releases) into a separate empty directory for each tool. Use the version printed on the downloaded archive. From the download directory run the matching command.
 
 ```sh
-# CLI 0.3.0 release archive or verified local build
+# cli-v0.3.0
 sha256sum -c SHA256SUMS &&
   npm install -g --offline \
     --ignore-scripts \
@@ -80,8 +74,6 @@ sha256sum -c SHA256SUMS &&
     --ignore-scripts \
     ./itholds-mcp-0.2.0.tgz
 ```
-
-The [original CLI archive](https://github.com/itholds/itholds/releases/tag/cli-v0.1.0) remains on GitHub for historical reference.
 
 ## Local build
 

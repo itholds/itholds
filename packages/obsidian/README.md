@@ -18,7 +18,7 @@ sha256sum -c --ignore-missing \
 
 Confirm the zip reports **OK**. Move the extracted `itholds` folder into the test vault’s `.obsidian/plugins/`. Reload Obsidian and enable Itholds in **Community plugins**.
 
-Version 0.2.0 adds **Open in local canvas**, which needs `@itholds/cli` 0.2.0 or later. If the [releases page](https://github.com/itholds/itholds/releases) does not list plugin 0.2.0 yet, use 0.1.0 by replacing the version in the links and the unzip command above. To upgrade from 0.1.0, disable Itholds, replace the whole `itholds` folder with the new one and enable it again.
+**Open in local canvas** needs the separately installed `@itholds/cli`. To replace an installed copy of the plugin, disable Itholds, replace the whole `itholds` folder with the new one and enable it again.
 
 ## Follow a conflict
 
@@ -29,7 +29,7 @@ Version 0.2.0 adds **Open in local canvas**, which needs `@itholds/cli` 0.2.0 or
 
 ## Open the local canvas
 
-The plugin can start the [local canvas](https://github.com/itholds/itholds/tree/main/packages/cli#local-canvas) from the installed CLI. Install `@itholds/cli` 0.2.0 or later first. The plugin does not bundle the CLI.
+The plugin can start the [local canvas](https://github.com/itholds/itholds/tree/main/packages/cli#local-canvas) from the installed CLI. Install `@itholds/cli` first with `npm install -g --ignore-scripts @itholds/cli`. The plugin does not bundle the CLI.
 
 1. Right-click a folder in the file explorer and choose **Open in local canvas**. You can also run **Itholds: Open folder in local canvas** and pick a folder.
 2. Itholds saves open editors for notes in that folder, then runs `itholds canvas <folder> --no-open` and opens the private link in your browser. Choosing the folder again reopens the same session.
@@ -42,9 +42,8 @@ Nothing runs until you choose a folder. Itholds starts the CLI directly without 
 
 ## Troubleshooting
 
-- **Itholds CLI not found** — Install `@itholds/cli` 0.2.0 or later, or set its absolute path in the Itholds settings.
-- **No canvas command** — The CLI predates 0.2.0. Upgrade it.
-
+- **Itholds CLI not found** — Install `@itholds/cli`, or set its absolute path in the Itholds settings.
+- **No canvas command** — Check that `itholds --help` lists `itholds canvas`. If not, reinstall `@itholds/cli`.
 - **Missing command** — Check that `.obsidian/plugins/itholds/` directly contains main.js, manifest.json, styles.css, LICENSE and THIRD-PARTY-NOTICES.txt. You can also download these five files from the [same release](https://github.com/itholds/itholds/releases/tag/0.2.0) and verify them against its checksums.
 - **Unexpected findings** — Check for extra notes in the vault and compare the [original files](https://github.com/itholds/itholds/tree/main/sample-vault).
 

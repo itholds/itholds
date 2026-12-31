@@ -22,19 +22,25 @@ Use Node 20+ and npm for the command line or MCP. Linux is tested. macOS and Win
 
 The npm package is `@itholds/cli`. Run it with `itholds`.
 
-**Upgrading from `itholds@0.1.0`?** The old package was removed from npm. Check that `npm view @itholds/cli@0.1.1 version` returns `0.1.1` or download the [verified archive](https://github.com/itholds/itholds/releases/tag/cli-v0.1.1) first. Then run `npm uninstall --global itholds` before installing the scoped package. Both packages install the same command.
+The offline canvas requires **0.2.0**. Check availability before installing. If the registry does not list 0.2.0, use a [local build](https://github.com/itholds/itholds#local-build) or a [verified release archive](#offline-installation). Version 0.1.1 supports `check` and `impact` only.
 
-If npm reports `EEXIST`, check `command -v itholds` and `npm prefix --global` for another installation. Avoid forced overwrites.
+**Upgrading from `itholds@0.1.0`?** The old package was removed from npm. Confirm the new version is available or download its archive first. Then run `npm uninstall --global itholds` before installing the scoped package. Both install the same command.
 
 ```sh
-npm install -g --ignore-scripts \
-  @itholds/cli@0.1.1
-itholds --version
+npm view @itholds/cli@0.2.0 version &&
+  npm install -g --ignore-scripts @itholds/cli@0.2.0 &&
+  itholds --version
 ```
 
-Expect `0.1.1`. If npm cannot find the package, use the [offline installation](#offline-installation).
+Expect `0.2.0`. If npm reports `EEXIST`, check `command -v itholds` and `npm prefix --global` for another installation. Avoid forced overwrites.
 
 In a copy of the [sample vault](sample-vault), run `itholds check .` to see the conflicts, then `itholds impact . draft` to preview removing the draft. [CLI options and examples](packages/cli)
+
+### Edit a local map
+
+With CLI 0.2.0, run `itholds canvas .` in a disposable copy of the sample vault. The bundled editor opens in your browser and autosaves changes to top-level Markdown files. Clear **Starting point** on the draft timetable and wait for **Saved to folder**. The boarding sign should now hold.
+
+Use `itholds canvas . --no-open` to print the private link without opening a browser. Keep the link private because it grants write access. Press Ctrl+C to stop. See [limits and recovery](packages/cli/README.md#local-canvas) before editing your own notes.
 
 ### Read-only MCP
 
@@ -53,14 +59,14 @@ Remove the scoped tools individually with `npm uninstall --global @itholds/cli` 
 
 ### Offline installation
 
-Download the archive and SHA256SUMS from the same [GitHub release](https://github.com/itholds/itholds/releases) into a separate empty directory for each tool. For [CLI 0.1.1](https://github.com/itholds/itholds/releases/tag/cli-v0.1.1), follow the same migration steps above. From the download directory run the matching command.
+Download the archive and SHA256SUMS from the same [GitHub release](https://github.com/itholds/itholds/releases) into a separate empty directory for each tool. For the CLI, follow the migration steps above. Use the version printed on the downloaded archive. From the download directory run the matching command.
 
 ```sh
-# cli-v0.1.1 or a local build
+# CLI 0.2.0 release archive or verified local build
 sha256sum -c SHA256SUMS &&
   npm install -g --offline \
     --ignore-scripts \
-    ./itholds-cli-0.1.1.tgz
+    ./itholds-cli-0.2.0.tgz
 ```
 
 ```sh
@@ -86,6 +92,14 @@ bun run build
 node packages/cli/dist/itholds.cjs \
   check sample-vault --json
 bun run verify
+```
+
+To try the canvas from source after building, copy the sample notes first.
+
+```sh
+folder=$(mktemp -d) &&
+  cp sample-vault/*.md "$folder/" &&
+  node packages/cli/dist/itholds.cjs canvas "$folder"
 ```
 
 Verification rebuilds all three tools, checks notices and archive contents, and tests clean installs and removal. To keep the files, run `bash scripts/verify.sh /tmp/itholds-releases` with a new output directory.

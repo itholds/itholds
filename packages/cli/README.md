@@ -1,6 +1,6 @@
 # Itholds CLI
 
-Check a folder of linked Markdown notes. Preview what changes if you remove a claim, without editing the folder.
+Edit linked Markdown claims offline with `itholds canvas`. Use `itholds check` and `itholds impact` for read-only reports.
 
 [Four-note example](https://github.com/itholds/itholds/tree/main/sample-vault) · [Note format](https://github.com/itholds/itholds/blob/main/packages/engine/SPEC.md) · [Checking rules](https://github.com/itholds/itholds/blob/main/packages/engine/RULES.md)
 
@@ -8,21 +8,21 @@ Check a folder of linked Markdown notes. Preview what changes if you remove a cl
 
 Use Node 20+ with npm. Linux is tested. The npm package is `@itholds/cli`. Run it with `itholds`.
 
-**Upgrading from `itholds@0.1.0`?** The old package was removed from npm. Check that `npm view @itholds/cli@0.1.1 version` returns `0.1.1` or download the [verified archive](https://github.com/itholds/itholds/releases/tag/cli-v0.1.1) first. Then run `npm uninstall --global itholds` before installing the scoped package. Both packages install the same command.
+The offline canvas requires **0.2.0**. Check availability before installing. If the registry does not list 0.2.0, use a [local build](https://github.com/itholds/itholds#local-build) or a [verified release archive](https://github.com/itholds/itholds#offline-installation). Version 0.1.1 supports `check` and `impact` only.
 
-If npm reports `EEXIST`, check `command -v itholds` and `npm prefix --global` for another installation. Avoid forced overwrites.
+**Upgrading from `itholds@0.1.0`?** The old package was removed from npm. Confirm the new version is available or download its archive first. Then run `npm uninstall --global itholds` before installing the scoped package. Both install the same command.
 
 ```sh
-npm install -g --ignore-scripts \
-  @itholds/cli@0.1.1
-itholds --version
+npm view @itholds/cli@0.2.0 version &&
+  npm install -g --ignore-scripts @itholds/cli@0.2.0 &&
+  itholds --version
 ```
 
-Expect `0.1.1`. If npm cannot find the package, use the [offline installation](https://github.com/itholds/itholds#offline-installation).
+Expect `0.2.0`. If npm reports `EEXIST`, check `command -v itholds` and `npm prefix --global` for another installation. Avoid forced overwrites.
 
 ## Try the ferry example
 
-Open a terminal inside a copy of the sample vault containing just its five Markdown files.
+Open a terminal inside a copy of the sample vault containing the four claims and README.md.
 
 ```sh
 itholds check .
@@ -47,7 +47,7 @@ Three claims hold. The draft remains in the report as **Doesn't hold**. A verdic
 
 ## Local canvas
 
-In a build with the canvas included, run the following on a local folder you trust.
+Start with a disposable copy of a trusted folder. Choose one of these commands. Edits autosave to Markdown.
 
 ```sh
 itholds canvas ./notes
@@ -56,9 +56,13 @@ itholds canvas ./notes --no-open
 
 The first command opens your browser. Both commands print a private URL and serve the bundled app offline at a random port on 127.0.0.1. Anyone with the URL and access to this loopback port can read and edit claims. Keep the URL private. Press Ctrl+C to stop the server and expire the session. For development only, `ITHOLDS_CANVAS_DIR` can point to a separate trusted build containing `index.html`, `app.js` and `app.css`. That code gets the same access to notes.
 
-The canvas reads visible top-level UTF-8 `.md` files only. Use a flat folder so that the recursive `check` command sees the same claims. Ordinary Markdown stays out of the map. Linked notes, invalid claim metadata, files over 8 MiB or more than 32 MiB of Markdown prevent opening. Each save request is limited to 32 MiB of JSON. Browser layout storage is scoped to the origin and folder and may reset on a new launch.
+The canvas reads visible top-level UTF-8 `.md` files only. Use a flat folder so that the recursive `check` command sees the same claims. Ordinary Markdown stays out of the map. Use distinct filenames up to 255 UTF-8 bytes including the extension. Symlinks and hard links to notes, invalid claim metadata, files over 8 MiB or more than 32 MiB of Markdown prevent opening. Each save request is limited to 32 MiB of JSON. Browser layout storage is scoped to the origin and folder and may reset on a new launch.
 
-Edits autosave to Markdown. Omission never deletes a file. If the folder changes, review disk changes before retrying. Avoid concurrent editors or sync tools during a save. The CLI checks revisions and stages the entire batch, then publishes each file atomically. A batch spanning multiple files can be interrupted between writes. Keep an independent backup.
+### Conflicts and recovery
+
+If another editor changes a note while you have unsaved work, choose **Export draft** before **Load disk**. Compare the Markdown in the ZIP with the current files and reapply the edits you want. Reloading the same tab can recover a draft while the server is running and the folder is readable. Drafts use unencrypted browser session storage. If storage fails, export before leaving.
+
+Omitting a note from a save never deletes it. Avoid concurrent editors or sync tools during a save. The CLI checks revisions and stages the entire batch, then publishes each file atomically. A batch spanning multiple files can be interrupted between writes. Keep an independent backup.
 
 If a save stops with a `.itholds-canvas` directory left behind, stop all canvas processes for that folder and copy the entire folder including hidden files before recovery. Check `manifest.json` inside that directory. Each array index starting at zero identifies a target by name. For example, `0.before` contains the prior text of the first existing target, and `0.after` is the staged replacement if still present. A target marked `created` had no previous file. Compare the copies with current files, restore the versions you want and move the recovery directory outside the notes folder before restarting. If the manifest is missing or incomplete, keep the copies and review the folder manually.
 

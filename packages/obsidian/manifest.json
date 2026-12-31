@@ -5,5 +5,5 @@
   "minAppVersion": "1.7.2",
   "description": "Check claims in your notes, trace their premises and preview what would change without a claim.",
   "author": "Itholds",
-  "isDesktopOnly": false
+  "isDesktopOnly": true
 }

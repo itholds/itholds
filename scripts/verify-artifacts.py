@@ -1,6 +1,7 @@
 """Check build outputs against an exact file list without extracting archives."""
 
 import json
+import re
 import sys
 import tarfile
 from pathlib import Path
@@ -62,6 +63,39 @@ def notices(package):
     return b"Third-party notices\n\n" + b"\n".join(entries)
 
 
+def verify_metadata():
+    for package, name in (("cli", "itholds"), ("mcp", "@itholds/mcp"), ("obsidian", "itholds-obsidian")):
+        base = PACKAGES / package
+        meta = json.loads((base / "package.json").read_bytes())
+        version = meta["version"]
+        if meta["name"] != name or not re.fullmatch(r"(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}", version):
+            raise SystemExit(f"Unexpected package name or version in {base}")
+        if package == "obsidian":
+            manifest = json.loads((base / "manifest.json").read_bytes())
+            versions = json.loads((base / "versions.json").read_bytes())
+            minimum = json.loads(Path("node_modules/obsidian-min/package.json").read_bytes())["version"]
+            if (manifest["id"] != "itholds" or manifest["version"] != version or
+                    manifest["isDesktopOnly"] is not True or manifest["minAppVersion"] != minimum or
+                    versions.get(version) != minimum):
+                raise SystemExit("Check desktop plugin compatibility metadata")
+            bundle = base / "main.js"
+        else:
+            binary = "itholds" if package == "cli" else "itholds-mcp"
+            bundle = base / f"dist/{binary}.cjs"
+            if (meta.get("private") or meta["bin"] != {binary: f"dist/{binary}.cjs"} or
+                    meta["repository"]["url"] != "git+https://github.com/itholds/itholds.git" or
+                    meta["repository"]["directory"] != str(base) or
+                    meta["publishConfig"] != {"access": "public", "registry": "https://registry.npmjs.org/"} or
+                    any(meta.get(k) for k in ("dependencies", "optionalDependencies", "peerDependencies")) or
+                    set(meta["scripts"]) != {"build", "test", "check", "prepack"}):
+                raise SystemExit(f"Check publication metadata in {base}")
+        data = bundle.read_bytes()
+        if package == "mcp" and any(x in data for x in (b"create_claim", b"add_link", b"--write", b".itholds-write.tmp")):
+            raise SystemExit("Write functionality in release bundle")
+        if any(x in data for x in (str(Path.cwd()).encode(), b"/Users/", b"/home/", b"sourceMappingURL=")):
+            raise SystemExit(f"Local path or source map in {bundle}")
+
+
 def verify_licenses():
     license_text = (PACKAGES / "cli" / "LICENSE").read_bytes()
     if not license_text.startswith(b"MIT License\n\nCopyright (c) 2026 Itholds\n"):
@@ -117,6 +151,7 @@ def verify_plugin(directory):
 if __name__ == "__main__":
     if len(sys.argv) != 5 or sys.argv[1] not in ("npm", "bun"):
         raise SystemExit("Usage: verify-artifacts.py npm|bun CLI.tgz MCP.tgz PLUGIN_DIRECTORY")
+    verify_metadata()
     verify_licenses()
     verify_archive(sys.argv[2], "cli", "itholds", sys.argv[1])
     verify_archive(sys.argv[3], "mcp", "itholds-mcp", sys.argv[1])

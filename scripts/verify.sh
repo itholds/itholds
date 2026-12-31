@@ -17,9 +17,19 @@ for packer in npm bun; do
   dir="$work/$packer"
   python3 scripts/verify-artifacts.py "$packer" "$dir"/itholds-[0-9]*.tgz "$dir"/itholds-mcp-*.tgz "$work/itholds"
   npm install --global --prefix "$dir" --offline --ignore-scripts --no-audit --no-fund "$dir"/*.tgz
-  "$dir/bin/itholds" --version
-  "$dir/bin/itholds" check sample-vault --json > "$dir/report.json"
-  npm uninstall --global --prefix "$dir" --offline --ignore-scripts itholds itholds-mcp
+  node scripts/smoke.mjs "$dir" "$work/itholds"
+  npm uninstall --global --prefix "$dir" --offline --ignore-scripts itholds @itholds/mcp
+  test ! -e "$dir/bin/itholds"
+  test ! -e "$dir/bin/itholds-mcp"
   sha256sum "$dir"/*.tgz
 done
 sha256sum "$work/itholds"/*
+
+output=${1:-"$work/releases"}
+python3 scripts/stage.py "$work/npm" "$work/itholds" "$output"
+for product in cli mcp obsidian; do
+  (cd "$output/$product" && sha256sum --strict --check SHA256SUMS)
+done
+for product in cli mcp; do
+  (cd "$output/$product" && npm publish --dry-run --offline --ignore-scripts --access public ./*.tgz)
+done

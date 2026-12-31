@@ -9,10 +9,13 @@ import { version } from "./package.json";
 
 const tmp = mkdtempSync(join(tmpdir(), "itholds-mcp-"));
 const server = join(tmp, "package/dist/itholds-mcp.cjs");
+const sourceServer = join(tmp, "source.cjs");
 const cli = join(tmp, "cli.cjs");
 beforeAll(() => {
   execFileSync("bun", ["pm", "pack", "--destination", tmp], { cwd: import.meta.dir });
   execFileSync("tar", ["-xzf", join(tmp, `itholds-mcp-${version}.tgz`), "-C", tmp]);
+  execFileSync("bun", ["build", "server.ts", "--target=node", "--format=cjs", "--outfile", sourceServer],
+    { cwd: import.meta.dir });
   execFileSync("bun", ["build", "../cli/cli.ts", "--target=node", "--format=cjs", "--outfile", cli],
     { cwd: import.meta.dir });
 });
@@ -103,7 +106,7 @@ for (const command of ["node", "bun"]) {
     writeFileSync(join(root, "scratch.md"), "Shopping list");
     const client = new Client({ name: "test", version });
     const call = (name: string, args: object) => client.callTool({ name, arguments: { ...args } });
-    await client.connect(new StdioClientTransport({ command, args: [server, "--write", root], cwd: tmp }));
+    await client.connect(new StdioClientTransport({ command, args: [sourceServer, "--write", root], cwd: tmp }));
     try {
       const { tools } = await client.listTools();
       expect(tools.filter(t => !t.annotations?.readOnlyHint).map(t => t.name).sort()).toEqual(["add_link", "create_claim"]);
@@ -195,7 +198,7 @@ test("concurrent changes during staging or the final scan abort safely", async (
     writeFileSync(file, rain);
     writeFileSync(join(root, "action"), action);
     const client = new Client({ name: "test", version });
-    await client.connect(new StdioClientTransport({ command: "node", args: ["--require", hook, server, "--write", root], cwd: root }));
+    await client.connect(new StdioClientTransport({ command: "node", args: ["--require", hook, sourceServer, "--write", root], cwd: root }));
     try {
       expect((await client.callTool({ name: "add_link", arguments: support })).isError).toBe(true);
       expect(readFileSync(file, "utf8")).toBe(rain + (action === "edit" ? "editor" : ""));

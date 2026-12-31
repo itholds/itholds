@@ -1,7 +1,6 @@
 {
-  "name": "itholds-mcp",
+  "name": "@itholds/mcp",
   "version": "0.1.0",
-  "private": true,
   "license": "MIT",
   "type": "module",
   "bin": {
@@ -16,7 +15,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "bun build server.ts --target=node --format=cjs --metafile=build-meta.json --outfile=dist/itholds-mcp.cjs && chmod +x dist/itholds-mcp.cjs",
+    "build": "bun build server.ts --target=node --define=process.env.ITHOLDS_SOURCE_WRITES='\"disabled\"' --format=cjs --metafile=build-meta.json --outfile=dist/itholds-mcp.cjs && chmod +x dist/itholds-mcp.cjs",
     "prepack": "bun run build",
     "test": "bun test",
     "check": "tsc --noEmit"
@@ -28,5 +27,15 @@
     "yaml": "2.9.1",
     "zod": "4.6.7",
     "itholds-engine": "workspace:*"
+  },
+  "description": "Check linked Markdown claims locally over read-only MCP stdio.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/itholds/itholds.git",
+    "directory": "packages/mcp"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   }
 }

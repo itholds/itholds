@@ -13,7 +13,7 @@ function diagnostic(error: unknown): string {
     const source = error.cause ?? error;
     if (!(source instanceof Error && "syscall" in source)) return error.message;
   }
-  return "Could not access notes safely. Check permissions and any existing .itholds-write.tmp file.";
+  return "Could not access notes safely. Check folder permissions.";
 }
 
 function notebookReader(folder: string) {
@@ -55,39 +55,41 @@ function notebookReader(folder: string) {
       if (writing) snapshot.set(file, entry);
       return entry.bytes;
     });
-    function commit(file: string, source: string, create: boolean) {
-      const original = snapshot.get(file);
-      if (create ? original : !original) throw Error("File already exists or changed");
-      const next = parseNote(source, file).claim;
-      const claims = toClaims(book.graph);
-      if (create) claims.push(next);
-      else claims[claims.findIndex(c => c.id === next.id)] = next;
-      GraphSchema.parse(claims);
-      verifyRoot();
-      function unchanged(name: string) {
-        const previous = snapshot.get(name);
-        const current = read(name);
-        if (!previous || previous.stat.dev !== current.stat.dev || previous.stat.ino !== current.stat.ino ||
-            previous.stat.ctimeNs !== current.stat.ctimeNs || !previous.bytes.equals(current.bytes))
-          throw Error("Notes changed during write. Retry after reviewing the folder.");
-        return current.bytes;
-      }
-      publish(join(canonical, file), source, original && Number(original.stat.mode), () => {
+    // Release builds replace this expression at compile time and strip the write path.
+    const commit = process.env.ITHOLDS_SOURCE_WRITES === "disabled" ? undefined :
+      function commit(file: string, source: string, create: boolean) {
+        const original = snapshot.get(file);
+        if (create ? original : !original) throw Error("File already exists or changed");
+        const next = parseNote(source, file).claim;
+        const claims = toClaims(book.graph);
+        if (create) claims.push(next);
+        else claims[claims.findIndex(c => c.id === next.id)] = next;
+        GraphSchema.parse(claims);
         verifyRoot();
-        let count = 0;
-        load(canonical, name => {
-          count++;
-          return unchanged(name);
+        function unchanged(name: string) {
+          const previous = snapshot.get(name);
+          const current = read(name);
+          if (!previous || previous.stat.dev !== current.stat.dev || previous.stat.ino !== current.stat.ino ||
+              previous.stat.ctimeNs !== current.stat.ctimeNs || !previous.bytes.equals(current.bytes))
+            throw Error("Notes changed during write. Retry after reviewing the folder.");
+          return current.bytes;
+        }
+        publish(join(canonical, file), source, original && Number(original.stat.mode), () => {
+          verifyRoot();
+          let count = 0;
+          load(canonical, name => {
+            count++;
+            return unchanged(name);
+          });
+          if (count !== snapshot.size) throw Error("Notes changed during write");
+        }, () => {
+          verifyRoot();
+          if (original) unchanged(file);
         });
-        if (count !== snapshot.size) throw Error("Notes changed during write");
-      }, () => {
-        verifyRoot();
-        if (original) unchanged(file);
-      });
-      // Creating a target resolves all references to it. New links require existing targets.
-      const missing = create ? book.gaps.filter(g => g.missingId !== next.id) : book.gaps;
-      return { version: 1, file, id: next.id, ...warnings(missing, true) };
-    }
+        // Creating a target resolves all references to it. New links require existing targets.
+        const missing = create ? book.gaps.filter(g => g.missingId !== next.id) : book.gaps;
+        return { version: 1, file, id: next.id, ...warnings(missing, true) };
+      };
     const folderWarnings = () => warnings(book.gaps,
       book.graph.some(c => c.itholdsReview || c.links.some(l => l.itholdsReview)));
     return { ...book, snapshot, commit, folderWarnings };
@@ -101,9 +103,9 @@ const starts = { accepted: z.array(id).optional().describe("Replace saved starti
 
 async function main() {
   const args = process.argv.slice(2);
-  const writable = args[0] === "--write";
+  const writable = process.env.ITHOLDS_SOURCE_WRITES !== "disabled" && args[0] === "--write";
   if (writable) args.shift();
-  if (args.length !== 1 || !args[0]) throw Error("Usage: itholds-mcp [--write] <folder>");
+  if (args.length !== 1 || !args[0] || args[0].startsWith("-")) throw Error("Usage: itholds-mcp <folder>");
   const read = notebookReader(args[0]);
 
   function tool<S extends z.ZodRawShape>(name: string, description: string, shape: S,
@@ -140,7 +142,7 @@ async function main() {
   tool("check", "Check the folder.\n" + stateGuide, starts, (book, args) => report(book, args.accepted));
   tool("impact", "Preview removing a claim without editing notes.\n" + stateGuide, { id, ...starts },
     (book, args) => report(book, args.accepted, args.id));
-  if (writable) {
+  if (process.env.ITHOLDS_SOURCE_WRITES !== "disabled" && writable) {
     const [typed, descriptive] = ClaimSchema.shape.links.element.options;
     const link = z.discriminatedUnion("type", [
       typed.omit({ itholdsReview: true }), descriptive.omit({ itholdsReview: true }),
@@ -150,7 +152,7 @@ async function main() {
     }, ({ commit, pages }, { body, ...fields }) => {
       if (pages.has(fields.id)) throw Error("Claim already exists");
       const note = { ...fields, links: [], itholdsReview: true };
-      return { ...commit(fields.id + ".md", formatNote(note, body ?? ""), true), itholdsReview: true };
+      return { ...commit!(fields.id + ".md", formatNote(note, body ?? ""), true), itholdsReview: true };
     }, true);
     tool("add_link", "Append an unreviewed link that counts immediately. A supports link suffices if its source holds. Partial links never add up. Contradiction is mutual between distinct claims. Descriptive links give context only.", { from: id, link },
       ({ commit, pages, snapshot }, { from, link }) => {
@@ -158,7 +160,7 @@ async function main() {
         if (!page || !pages.has(link.to)) throw Error("Unknown source or target claim");
         const marked = { ...link, itholdsReview: true };
         const source = snapshot.get(page.file)!.bytes.toString("utf8");
-        return { ...commit(page.file, appendLink(source, marked), false), link: marked };
+        return { ...commit!(page.file, appendLink(source, marked), false), link: marked };
       }, true);
   }
   await server.connect(new StdioServerTransport());

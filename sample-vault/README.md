@@ -2,29 +2,39 @@
 
 You’re painting a sign for the fictional port of Bellshoal. Two timetables disagree. Can you settle where passengers should board without changing the fare?
 
+**Your task** is to decide whether the sign can point west. Start with both timetables accepted, then change one flag. The price should hold throughout.
+
+[Check the vault](#1-check-the-vault) · [Trace the gap](#2-trace-the-gap) · [Change a starting point](#3-change-one-starting-point-and-recheck)
+
 ## 1. Check the vault
 
-No account is required. Work in a copy of just this folder so other notes won’t affect the check. This walkthrough was tested on Linux. macOS and Windows are unverified. Choose one way to follow along.
+Copy the five Markdown files in this folder to a new directory. The four claims and this guide are all you need. The Bun commands below make the copy for you. No account is required. Linux was tested. macOS and Windows are unverified.
+
+Choose one way to check the notes.
 
 **From the repository with Bun 1.4.5** — Run these commands at the repository root. Keep the terminal open so you can reuse `$vault`. The printed path is the folder to edit.
 
 ```sh
-bun install --frozen-lockfile --ignore-scripts
+bun install --frozen-lockfile \
+  --ignore-scripts
 vault=$(mktemp -d)
 cp sample-vault/*.md "$vault/"
 echo "$vault"
-bun packages/cli/cli.ts check "$vault" --json
+bun packages/cli/cli.ts \
+  check "$vault" --json
 ```
 
-**Installed CLI** — Open a terminal in your copy and run `itholds check . --json`.
+**[Installed CLI](../packages/cli)** — Open a terminal in your copy and run `itholds check . --json`.
 
-**Obsidian** — Open the copy as a vault, enable the Itholds plugin and run **Itholds: Open claims** from the command palette. Open **sign.md** and follow **Harbor notice** under **Blocked by**, then **Draft timetable** under **Conflicts with**. The vault summary lists three findings. Open **fare.md** to see the claim that holds.
+**[Obsidian desktop](../packages/obsidian)** — Open the copy as a vault, enable the Itholds plugin and run **Itholds: Open claims** from the command palette. Open **sign.md** and follow **Harbor notice** under **Blocked by**, then **Draft timetable** under **Conflicts with**. The vault summary lists three findings. Open **fare.md** to see the claim that holds.
 
-**MCP** — Start the read-only Itholds server with the absolute path to the copy as its notes folder. Call `check` with `{}` to use the saved starting points. In the report, look for `sign` and its blocked support. Call `read_claim` with `{"id":"notice"}` and then `{"id":"draft"}` to inspect the two outgoing links.
+**[Read-only MCP](../packages/mcp)** — Start the read-only Itholds server with the absolute path to the copy as its notes folder. Call `check` with `{}` to use the saved starting points. In the report, look for `sign` and its blocked support. Call `read_claim` with `{"id":"notice"}` and then `{"id":"draft"}` to inspect the two outgoing links.
 
 Expect four claims. The CLI and MCP reports count this guide as one skipped note. The state names and rules are provisional. **Holds** describes support given your starting points. Itholds cannot tell which timetable is correct.
 
 ## 2. Trace the gap
+
+![The boarding sign changes from Gap to Holds when only the notice remains accepted among the two timetables.](../.github/ferry.svg)
 
 Start at the [boarding sign](sign.md). Its only support comes from the [harbor notice](notice.md), which conflicts with the [draft timetable](draft.md). Look at the YAML at the top of each file. Use source mode in Obsidian.
 
@@ -36,7 +46,13 @@ The checker reads relationships from the YAML. Links in the prose only help you 
 
 ## 3. Change one starting point and recheck
 
-The harbor master moved the sailing. Keep the draft for reference. In **draft.md** alone, change `itholdsAccepted: true` to `itholdsAccepted: false` and save. Repeat the last Bun command, rerun the installed CLI command, call MCP `check` with `{}`, or let the Obsidian pane refresh and reopen **sign.md**.
+Keep the draft for reference. In **draft.md** alone, replace `itholdsAccepted: true` with this line and save.
+
+```yaml
+itholdsAccepted: false
+```
+
+Repeat the last Bun command, rerun the installed CLI command, call MCP `check` with `{}`, or let the Obsidian pane refresh and reopen **sign.md**.
 
 | Claim | Before | After | Why after the edit |
 | --- | --- | --- | --- |
@@ -45,4 +61,6 @@ The harbor master moved the sailing. Keep the draft for reference. In **draft.md
 | sign | Gap | Holds | The notice now supports it. |
 | fare | Holds | Holds | Neither timetable affects the price. |
 
-Point the arrow toward **West Pier**. The remaining finding records the outdated draft. To replay the exercise, change its flag back to `true`.
+Point the arrow toward **West Pier**. The remaining finding records the outdated draft.
+
+**Reset** the draft flag to `true` and check again. You should see the original two conflicts and one gap. If the counts differ, check for extra Markdown files and compare your copy with the [original draft](https://github.com/itholds/itholds/blob/main/sample-vault/draft.md).

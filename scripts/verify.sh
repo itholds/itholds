@@ -15,12 +15,14 @@ for package in cli mcp; do
 done
 for packer in npm bun; do
   dir="$work/$packer"
-  python3 scripts/verify-artifacts.py "$packer" "$dir"/itholds-[0-9]*.tgz "$dir"/itholds-mcp-*.tgz "$work/itholds"
+  python3 scripts/verify-artifacts.py "$packer" "$dir"/itholds-cli-[0-9]*.tgz "$dir"/itholds-mcp-*.tgz "$work/itholds"
   npm install --global --prefix "$dir" --offline --ignore-scripts --no-audit --no-fund "$dir"/*.tgz
   node scripts/smoke.mjs "$dir" "$work/itholds"
-  npm uninstall --global --prefix "$dir" --offline --ignore-scripts itholds @itholds/mcp
-  test ! -e "$dir/bin/itholds"
-  test ! -e "$dir/bin/itholds-mcp"
+  npm uninstall --global --prefix "$dir" --offline --ignore-scripts @itholds/cli @itholds/mcp
+  for binary in itholds itholds-mcp; do
+    test ! -e "$dir/bin/$binary"
+    test ! -L "$dir/bin/$binary"
+  done
   sha256sum "$dir"/*.tgz
 done
 sha256sum "$work/itholds"/*

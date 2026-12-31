@@ -64,7 +64,7 @@ def notices(package):
 
 
 def verify_metadata():
-    for package, name in (("cli", "itholds"), ("mcp", "@itholds/mcp"), ("obsidian", "itholds-obsidian")):
+    for package, name in (("cli", "@itholds/cli"), ("mcp", "@itholds/mcp"), ("obsidian", "itholds-obsidian")):
         base = PACKAGES / package
         meta = json.loads((base / "package.json").read_bytes())
         version = meta["version"]

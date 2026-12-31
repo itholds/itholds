@@ -1,49 +1,96 @@
-# Itholds
+# <img src=".github/icon-192.png" width="34" height="34" alt=""> Itholds
 
-Check support and contradictions in linked Markdown notes. Work on a copy of your notes. The checker evaluates the links and starting points you supply. It cannot establish truth.
+**Which conclusions still hold when a premise changes?** Check support and contradictions across linked Markdown notes, locally.
+
+[Try the demo](https://itholds.app/#demo) · [Install](#install-a-release) · [Read the docs](https://itholds.app/docs/) · [Build from source](#local-build)
+
+## Which pier should the sign point to?
+
+A draft says East Pier. The harbor notice says West Pier. Accept both and the notice is in conflict, so the boarding sign lacks support.
+
+![Boarding sign verdict. Accept both timetables and the sign has a Gap. Accept only the harbor notice of the two and the sign Holds.](.github/ferry.svg)
+
+Stop accepting the draft and the **West Pier** sign now holds. The fare stays the same. [Try the change in four notes](sample-vault/README.md).
+
+You choose the starting points and links. Itholds checks what follows from them. It cannot tell which timetable is true.
 
 ## Install a release
 
-Use the [GitHub releases](https://github.com/itholds/itholds/releases) for this repository. Each tool has its own versions. Until a release exists, use the local build below. A package name alone does not verify its publisher.
+Use Node 20+ and npm for the command line or MCP. Linux is tested. macOS and Windows are unverified. Use a disposable copy of your notes without symlinks.
 
-For the CLI or read-only MCP server, use Node 20+ with npm. Download the tarball and SHA256SUMS from the same release into a separate empty directory for each tool. Run the corresponding commands there, adjusting the example version as needed. On macOS use `shasum -a 256 -c SHA256SUMS` for verification.
+### Command line
+
+The CLI is moving from `itholds` to `@itholds/cli`. The executable stays `itholds`. Use the scoped command below once [GitHub releases](https://github.com/itholds/itholds/releases) lists `cli-v0.1.1` and npm has the matching version. Until then, the [original CLI](https://github.com/itholds/itholds/releases/tag/cli-v0.1.0) remains available as `npm install --global --ignore-scripts itholds@0.1.0`.
+
+If upgrading, run `npm uninstall --global itholds` first. Both packages install the same command. If npm reports `EEXIST`, check `command -v itholds` and `npm prefix --global` before proceeding. Avoid forcing an overwrite.
 
 ```sh
-# cli-v0.1.0
+npm install -g --ignore-scripts \
+  @itholds/cli@0.1.1
+itholds --version
+```
+
+In a copy of the [sample vault](sample-vault), run `itholds check .` to see the conflicts, then `itholds impact . draft` to preview removing the draft. [CLI options and examples](packages/cli)
+
+### Read-only MCP
+
+```sh
+npm install -g --ignore-scripts \
+  @itholds/mcp@0.1.0
+```
+
+Set your client's stdio command to `itholds-mcp` with the absolute path to the copy as its only argument. Call `check` with `{}`. Clients may log or forward complete notes. [Client configuration and tools](packages/mcp)
+
+Remove the scoped tools individually with `npm uninstall --global @itholds/cli` or `npm uninstall --global @itholds/mcp`.
+
+### Obsidian desktop
+
+[Install the desktop plugin](packages/obsidian) in a test vault. Run **Itholds: Open claims** and open `sign.md` to trace the gap back to its source.
+
+### Offline installation
+
+Download the archive and SHA256SUMS from the same [GitHub release](https://github.com/itholds/itholds/releases) into a separate empty directory for each tool. For the scoped CLI, use the same migration steps above. From the download directory run the matching command.
+
+```sh
+# cli-v0.1.1 or a local build
 sha256sum -c SHA256SUMS &&
-  npm install --global --offline --ignore-scripts ./itholds-0.1.0.tgz
-itholds --help
-itholds check /absolute/path/to/sample-vault --json
+  npm install -g --offline \
+    --ignore-scripts \
+    ./itholds-cli-0.1.1.tgz
 ```
 
 ```sh
 # mcp-v0.1.0
 sha256sum -c SHA256SUMS &&
-  npm install --global --offline --ignore-scripts ./itholds-mcp-0.1.0.tgz
+  npm install -g --offline \
+    --ignore-scripts \
+    ./itholds-mcp-0.1.0.tgz
 ```
 
-Configure [MCP over stdio](packages/mcp) with `itholds-mcp` and a single absolute folder argument. The client can receive and forward entire notes. Use a disposable folder without symlinks or concurrent writers. Remove either package with `npm uninstall --global itholds` or `npm uninstall --global @itholds/mcp`. Linux is tested in CI. Windows and macOS are unverified.
-
-For [Obsidian desktop](packages/obsidian), choose the numeric tag matching the plugin version, verify the zip and extract it into the test vault’s `.obsidian/plugins/` directory. Follow the plugin guide to enable or remove it.
+For the historical unscoped release `cli-v0.1.0`, use `./itholds-0.1.0.tgz` in the first command with that release’s checksums. Install only one CLI at a time.
 
 ## Local build
 
-Install Git 2.28+ for the branch and merge tests. Installed tools do not require Git. Use Bun 1.4.5, Node 20+, npm, Python 3.10+, Bash, tar and sha256sum on Linux. Run these commands at the repository root.
+Use Bun 1.4.5, Node 20+, npm, Python 3.10+, Bash, tar and sha256sum on Linux. The branch and merge tests require Git 2.28+. Installed tools do not require Git. Run from the repository root.
 
 ```sh
-bun install --frozen-lockfile --ignore-scripts
+bun install --frozen-lockfile \
+  --ignore-scripts
 bun run check
 bun run test
 bun run build
-node packages/cli/dist/itholds.cjs check sample-vault --json
+node packages/cli/dist/itholds.cjs \
+  check sample-vault --json
 bun run verify
 ```
 
-Verification rebuilds all three tools, checks licenses and file contents, then installs and removes local npm and Bun archives in temporary directories.
+Verification rebuilds all three tools, checks notices and archive contents, and tests clean installs and removal. To keep the files, run `bash scripts/verify.sh /tmp/itholds-releases` with a new output directory.
 
-Follow the [ferry walkthrough](sample-vault/README.md), then consult the [format guide](packages/engine/SPEC.md) and [checking rules](packages/engine/RULES.md).
+### Contributing
 
-To keep verified files, run `bash scripts/verify.sh /tmp/itholds-releases` with a new output directory. Use its cli, mcp or obsidian subdirectory with the instructions above. Maintainers can follow the [release guide](RELEASING.md).
+- **Change a verdict** · Start with the [engine](packages/engine), [note format](packages/engine/SPEC.md) and [checking rules](packages/engine/RULES.md).
+- **Change a tool** · Compare the [CLI](packages/cli), [MCP](packages/mcp) and [Obsidian](packages/obsidian) results on the same [four notes](sample-vault).
+- **Prepare a release** · Follow the [maintainer guide](RELEASING.md) for independent versions and review gates.
 
 ## Licensing
 

@@ -1,7 +1,52 @@
 # Itholds CLI
 
-Use Node 20+ and a disposable local folder of UTF-8 Markdown notes without symlinks. The checker reads visible Markdown files recursively. It evaluates the support you supply and cannot establish truth.
+Check a folder of linked Markdown notes. Preview what changes if you remove a claim, without editing the folder.
 
-Run `itholds check FOLDER --json` or `itholds impact FOLDER ID`. Use `itholds --help` for flags and exit codes. Reports can contain sensitive paths and claim data. Review before sharing.
+[Four-note example](https://github.com/itholds/itholds/tree/main/sample-vault) · [Note format](https://github.com/itholds/itholds/blob/main/packages/engine/SPEC.md) · [Checking rules](https://github.com/itholds/itholds/blob/main/packages/engine/RULES.md)
 
-See the [sample vault](https://github.com/itholds/itholds/tree/main/sample-vault) and [note format](https://github.com/itholds/itholds/blob/main/packages/engine/SPEC.md).
+## Install
+
+Use Node 20+ with npm. Linux is tested. The package name is changing to `@itholds/cli`. The command stays `itholds`.
+
+**Upgrading from `itholds@0.1.0`?** Remove it first with `npm uninstall --global itholds` once the scoped release is available. Installing both can cause `EEXIST`. Check `command -v itholds` and `npm prefix --global` for another installation before retrying. Avoid forced overwrites.
+
+```sh
+npm install -g --ignore-scripts \
+  @itholds/cli@0.1.1
+itholds --version
+```
+
+Expect `0.1.1`. If the scoped version is unavailable, see the [offline and source instructions](https://github.com/itholds/itholds#install-a-release).
+
+## Try the ferry example
+
+Open a terminal inside a copy of the sample vault containing just its five Markdown files.
+
+```sh
+itholds check .
+itholds impact . draft
+```
+
+The first command finds two conflicting timetables and a gap in the boarding sign. The fare holds. The second command previews the remaining three claims without the draft. Its two changes, with reasons omitted, are shown below.
+
+```text
+notice (notice.md)  Conflict → Holds
+sign (sign.md)  Gap → Holds
+```
+
+To keep the draft but stop accepting it, override the starting points for one check. Supply the entire replacement set, including the fare.
+
+```sh
+itholds check . --accept notice \
+  --accept fare --json
+```
+
+Three claims hold. The draft remains in the report as **Doesn't hold**. A verdict reflects your links and starting points. It cannot establish truth.
+
+## Troubleshooting
+
+- **No claims** — Check that the folder contains UTF-8 `.md` files with claim frontmatter. The CLI skips hidden entries and ordinary prose.
+- **Exit codes** — Success returns 0. With `--strict`, unresolved findings or missing references return 1. Usage or input errors return 2. See `itholds --help`.
+- **Privacy** — Use a disposable folder without symlinks. The CLI reads recursively. Review paths and claim data before sharing reports.
+
+Remove with `npm uninstall --global @itholds/cli`.

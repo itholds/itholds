@@ -50,11 +50,60 @@ test("mixed vault, saved starts and all four states", () => {
   });
 });
 
+function snapshot() {
+  return readdirSync(root).map(file => [file, readFileSync(join(root, file))]);
+}
+
+test("deps traces joint support and cycles without changing files", () => {
+  note("a", "[{type: supports, to: b}]");
+  note("b");
+  note("c", "[{type: supports, to: d}]\njointSupport: [[a, b]]");
+  note("d", "[{type: supports, to: c}, {type: supports, to: e}]");
+  note("e");
+  const before = snapshot();
+  const args = ["deps", root, "c"];
+  const text = run(...args);
+  expect(text.status).toBe(0);
+  expect(text.stdout.trim()).toBe(`Dependencies of c
+Upstream: 3
+  a (depth 1, joint)
+  b (depth 1, joint)
+  d (depth 1)
+Downstream: 2
+  d (depth 1)
+  e (depth 2)
+Cycle: c, d`);
+  expect(snapshot()).toEqual(before);
+  const json = run(...args, "--json");
+  expect(json.status).toBe(0);
+  expect(JSON.parse(json.stdout)).toMatchObject({
+    version: 1, command: "deps", id: "c",
+    upstream: [{ id: "a", depth: 1, joint: true }, { id: "b", depth: 1, joint: true }, { id: "d", depth: 1, joint: false }],
+    downstream: [{ id: "d", depth: 1, joint: false }, { id: "e", depth: 2, joint: false }],
+    cycle: ["c", "d"],
+  });
+  expect(snapshot()).toEqual(before);
+});
+
+test("deps reports empty results and rejects unknown claims and invalid arguments", () => {
+  note("a");
+  const before = snapshot();
+  expect(run("deps", root, "a").stdout).toContain("Upstream: 0\nDownstream: 0\nCycle: none");
+  for (const flags of [[], ["--json"]]) {
+    const error = run("deps", root, "unknown", ...flags);
+    expect(error.status).toBe(2);
+    expect(error.stdout).toBe("");
+    expect(error.stderr).toContain("Unknown claim unknown");
+  }
+  for (const args of [[], ["a", "extra"], ["a", "--strict"], ["a", "--accept", "a"]])
+    expect(run("deps", root, ...args).status).toBe(2);
+  expect(snapshot()).toEqual(before);
+});
+
 test("impact uses temporary starts and leaves every file intact", () => {
   note("a", "[{type: supports, to: b}]");
   note("b");
   note("c", "[]", true);
-  const snapshot = () => readdirSync(root).map(file => [file, readFileSync(join(root, file))]);
   const before = snapshot();
   const args = ["impact", root, "a", "--accept", "a", "--accept", "c"];
   expect(run(...args).stdout).toContain("b (b.md)  Holds → Gap");
@@ -80,6 +129,7 @@ test("empty folders, gaps alone and clean checks", () => {
 
 test("help, version, usage and input diagnostics", () => {
   expect(run("--help").stdout).toContain("itholds impact");
+  expect(run("--help").stdout).toContain("itholds deps <folder> <id> [--json]");
   expect(run("--version").stdout.trim()).toBe(version);
   for (const args of [[], ["check"], ["impact", root, "unknown"], ["check", root, "--bad"],
     ["check", root, "--accept", "unknown"], ["check", root, "--none", "--accept", "a"]])

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { parseArgs } from "node:util";
-import { load, report, stateGuide, type Finding } from "itholds-engine";
+import { dependencies, load, report, stateGuide, type Finding } from "itholds-engine";
 import { canvas } from "./canvas";
 import { version } from "./package.json";
 
@@ -8,10 +8,12 @@ const help = `Usage
   itholds canvas <folder> [--no-open]
   itholds check <folder> [options]
   itholds impact <folder> <id> [options]
+  itholds deps <folder> <id> [--json]
 
 Open a local autosaving canvas. Use --no-open to print the private URL only.
 
-Check claims or preview removal without editing notes.
+deps traces upstream and downstream support and shows any cycle containing the claim.
+Use check to evaluate claims or impact to preview removal without editing notes.
   --accept <id>  Replace saved starting points (repeat for multiple IDs)
   --none         Start with no claims accepted
   --strict       Exit 1 for any non-Holds claim or missing reference
@@ -59,6 +61,22 @@ function run() {
   if (command === "canvas") {
     if (!folder || positionals.length !== 2 || Object.keys(values).some(key => key !== "no-open")) throw Error(help);
     canvas(folder, !!values["no-open"]);
+    return 0;
+  }
+  if (command === "deps") {
+    if (!folder || !id || positionals.length !== 3 || Object.keys(values).some(key => key !== "json")) throw Error(help);
+    const result = dependencies(load(folder).graph, id);
+    if (values.json) {
+      console.log(JSON.stringify({ version: 1, command, ...result }));
+    } else {
+      console.log(`Dependencies of ${id}`);
+      for (const [label, claims] of [["Upstream", result.upstream], ["Downstream", result.downstream]] as const) {
+        console.log(`${label}: ${claims.length}`);
+        for (const claim of claims)
+          console.log(`  ${claim.id} (depth ${claim.depth}${claim.joint ? ", joint" : ""})`);
+      }
+      console.log("Cycle: " + (result.cycle.join(", ") || "none"));
+    }
     return 0;
   }
   if (values["no-open"]) throw Error(help);

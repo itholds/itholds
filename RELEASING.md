@@ -1,6 +1,6 @@
 # Release one tool
 
-Use the public itholds/itholds repository. Keep the engine and Obsidian npm workspaces private. Each product has its own stable x.y.z version. Change only the intended package version, refresh bun.lock with `bun install --ignore-scripts` and review the diff. For Obsidian also update manifest.json and append the version and minimum app version to versions.json. Keep the obsidian-min type dependency aligned. Run the [desktop walkthrough](packages/obsidian) in a test vault before claiming host compatibility. CI tests two API declaration versions and a simulated host.
+Use the public itholds/itholds repository. Keep the engine and Obsidian npm workspaces private. Each product has its own stable x.y.z version. Change only the intended package version, refresh bun.lock with `bun install --ignore-scripts` and review the diff. For Obsidian also update manifest.json and append the version and minimum app version to versions.json. Keep the obsidian-min type dependency aligned. Run the [desktop walkthrough](packages/obsidian) in a test vault before claiming host compatibility. CI tests two API declaration versions and a simulated host. Verification also installs the MCP archive, checks the default four read-only tools and drives a disposable copy of the sample vault through `--propose`, a rejected and an approved terminal review on a pseudo-terminal, a stale token and CLI report parity.
 
 ## GitHub
 
@@ -21,7 +21,7 @@ Inspect the successful run and its artifact. To create the public GitHub release
 
 ## npm owner setup
 
-The CLI uses `@itholds/cli` (executable `itholds`, archive `itholds-cli-0.1.1.tgz` for the first scoped release). The read-only server uses `@itholds/mcp` (executable `itholds-mcp`). Leave the original `itholds@0.1.0` and `cli-v0.1.0` archive `itholds-0.1.0.tgz` intact. Never publish a scoped build under the old name. Test upgrading in a temporary global prefix by removing the old package first. Both install the same executable.
+The CLI uses `@itholds/cli` (executable `itholds`, archive `itholds-cli-0.1.1.tgz` for the first scoped release). The MCP server uses `@itholds/mcp` (executable `itholds-mcp`). The MCP tools never write. With `--propose` they draft proposals that only the separate `--review` terminal can apply. Leave the original `itholds@0.1.0` and `cli-v0.1.0` archive `itholds-0.1.0.tgz` intact. Never publish a scoped build under the old name. Test upgrading in a temporary global prefix by removing the old package first. Both install the same executable.
 
 The CLI migration does not release MCP or Obsidian. Changes to a packaged README affect the next archive. Use the historical tag to reproduce an older release.
 

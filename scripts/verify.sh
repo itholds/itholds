@@ -33,5 +33,16 @@ for product in cli mcp obsidian; do
   (cd "$output/$product" && sha256sum --strict --check SHA256SUMS)
 done
 for product in cli mcp; do
+  name=$(jq -r .name "packages/$product/package.json")
+  version=$(jq -r .version "packages/$product/package.json")
+  # npm refuses a dry run over a published version. Only the product being released must be new.
+  if published=$(npm view "$name@$version" version 2>/dev/null) && test "$published" = "$version"; then
+    if test "${PRODUCT:-}" = "$product"; then
+      echo "$name@$version is already published" >&2
+      exit 1
+    fi
+    echo "Skipping publish dry run for published $name@$version"
+    continue
+  fi
   (cd "$output/$product" && npm publish --dry-run --offline --ignore-scripts --access public ./*.tgz)
 done

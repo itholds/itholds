@@ -1,6 +1,6 @@
 {
   "name": "@itholds/mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "MIT",
   "type": "module",
   "bin": {
@@ -28,7 +28,7 @@
     "zod": "4.6.7",
     "itholds-engine": "workspace:*"
   },
-  "description": "Check linked Markdown claims locally over read-only MCP stdio.",
+  "description": "Check linked Markdown claims locally over read-only MCP stdio, with opt-in proposals for terminal review.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/itholds/itholds.git",

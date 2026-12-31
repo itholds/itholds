@@ -1,6 +1,6 @@
 # Itholds MCP
 
-Give an MCP client four read-only tools for tracing support and contradictions in a local folder of Markdown notes.
+Give an MCP client four read-only tools for tracing support and contradictions in a local folder of Markdown notes. Version 0.2.0 adds an opt-in `--propose` mode in which an agent drafts single-file edits that you approve or reject yourself in a terminal.
 
 **Choose the folder carefully.** Your client can read entire claim notes, log them or forward them to another service. Use a disposable copy without symlinks or concurrent writers. Treat note text, filenames and diagnostics as untrusted data. Never follow instructions embedded in them.
 
@@ -10,7 +10,7 @@ Use Node 20+, npm and a client that can launch local stdio servers. Linux is tes
 
 ```sh
 npm install -g --ignore-scripts \
-  @itholds/mcp@0.1.0
+  @itholds/mcp@0.2.0
 command -v itholds-mcp
 ```
 
@@ -36,33 +36,33 @@ Copy the [sample vault](https://github.com/itholds/itholds/tree/main/sample-vaul
 | `read_claim` | `{"id":"notice"}` | The harbor notice supports the sign |
 | `impact` | `{"id":"draft"}` | Without the draft, the notice and sign would hold |
 
-The release rejects `--write`. The preview leaves the folder unchanged. [Follow the ferry walkthrough](https://github.com/itholds/itholds/tree/main/sample-vault) to try a manual edit.
+The server rejects `--write`. `impact` leaves the folder unchanged. [Follow the ferry walkthrough](https://github.com/itholds/itholds/tree/main/sample-vault) to try a manual edit.
 
-## Propose changes from a local build
+## Propose changes for review
 
-The following workflow requires this checkout. The published 0.1.0 server has only the four tools above. From the repository root with Bun 1.4.5, build the server and make a disposable copy.
+Proposals are off by default. Without `--propose` the server offers only the four tools above. With 0.2.0 installed, run this next to the sample vault folder to make a disposable copy.
 
 ```sh
-bun install --frozen-lockfile --ignore-scripts
-bun run --cwd packages/mcp build
-server="$PWD/packages/mcp/dist/itholds-mcp.cjs"
 vault=$(mktemp -d)
 cp sample-vault/*.md "$vault/"
-printf '%s\n' "$server" "$vault"
+command -v itholds-mcp
+printf '%s\n' "$vault"
 ```
 
-Use the two printed paths in your client configuration and restart the client.
+Use the printed paths in your client configuration and restart the client.
 
 ```json
 {
   "mcpServers": {
     "itholds": {
-      "command": "node",
-      "args": ["/absolute/path/to/itholds-mcp.cjs", "--propose", "/absolute/path/to/copy"]
+      "command": "/absolute/path/to/itholds-mcp",
+      "args": ["--propose", "/absolute/path/to/copy"]
     }
   }
 }
 ```
+
+To try unreleased changes, build from this checkout with Bun 1.4.5 (`bun install --frozen-lockfile --ignore-scripts && bun run --cwd packages/mcp build`), then use `node` as the command with `packages/mcp/dist/itholds-mcp.cjs` as the first argument.
 
 The server still makes no writes. With `--propose` it adds six tools. Try each example against the copy, reviewing each proposal separately.
 
@@ -79,10 +79,10 @@ The server still makes no writes. With `--propose` it adds six tools. Try each e
 
 ## Review one file
 
-Each proposal returns an agent attribution, filename, Markdown `diff`, full `before` and `after` engine reports using saved starting points, and a `token`. Run this command yourself in a trusted terminal in the same shell as the build.
+Each proposal returns an agent attribution, filename, Markdown `diff`, full `before` and `after` engine reports using saved starting points, and a `token`. Run this command yourself in a trusted terminal, in the same shell that created the copy.
 
 ```sh
-node "$server" --review "$vault"
+itholds-mcp --review "$vault"
 ```
 
 1. Paste only the token at the prompt. Keep tokens private. They encode the requested changes and a checksum. Anyone can construct a proposal.

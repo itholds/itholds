@@ -22,23 +22,25 @@ Use Node 20+ and npm for the command line or MCP. Linux is tested. macOS and Win
 
 The npm package is `@itholds/cli`. Run it with `itholds`.
 
-The offline canvas requires **0.2.0**. Check availability before installing. If the registry does not list 0.2.0, use a [local build](https://github.com/itholds/itholds#local-build) or a [verified release archive](#offline-installation). Version 0.1.1 supports `check` and `impact` only.
+Canvas note pages, undo, layout, proposal review, the command palette and dependency tracing need **0.3.0**. Version 0.2.0 has the basic offline canvas, and 0.1.1 supports `check` and `impact` only. Check availability before installing. If the registry does not list 0.3.0, use a [local build](https://github.com/itholds/itholds#local-build) or a [verified release archive](#offline-installation).
 
 **Upgrading from `itholds@0.1.0`?** The old package was removed from npm. Confirm the new version is available or download its archive first. Then run `npm uninstall --global itholds` before installing the scoped package. Both install the same command.
 
 ```sh
-npm view @itholds/cli@0.2.0 version &&
-  npm install -g --ignore-scripts @itholds/cli@0.2.0 &&
+npm view @itholds/cli@0.3.0 version &&
+  npm install -g --ignore-scripts @itholds/cli@0.3.0 &&
   itholds --version
 ```
 
-Expect `0.2.0`. If npm reports `EEXIST`, check `command -v itholds` and `npm prefix --global` for another installation. Avoid forced overwrites.
+Expect `0.3.0`. If npm reports `EEXIST`, check `command -v itholds` and `npm prefix --global` for another installation. Avoid forced overwrites.
 
 In a copy of the [sample vault](sample-vault), run `itholds check .` to see the conflicts, then `itholds impact . draft` to preview removing the draft. [CLI options and examples](packages/cli)
 
 ### Edit a local map
 
-With CLI 0.2.0, run `itholds canvas .` in a disposable copy of the sample vault. The bundled editor opens in your browser and autosaves changes to top-level Markdown files. Clear **Starting point** on the draft timetable and wait for **Saved to folder**. The boarding sign should now hold.
+With CLI 0.3.0, run `itholds canvas .` in a disposable copy of the sample vault. The bundled editor opens in your browser and autosaves changes to top-level Markdown files. Clear **Starting point** on the draft timetable and wait for **Saved to folder**. The boarding sign should now hold.
+
+Select the boarding sign and choose **Highlight dependencies** to see which notes it relies on, or **Preview withdrawing** on the draft to see what would change without editing anything. Press Ctrl+K, or ⌘K on a Mac, to search notes and run commands. Each note opens as a Markdown page with its typed links. Undo, one-click layout and browser review of `itholds-mcp --propose` proposals are also included.
 
 Use `itholds canvas . --no-open` to print the private link without opening a browser. Keep the link private because it grants write access. Press Ctrl+C to stop. See [limits and recovery](packages/cli/README.md#local-canvas) before editing your own notes.
 
@@ -64,11 +66,11 @@ Remove the scoped tools individually with `npm uninstall --global @itholds/cli` 
 Download the archive and SHA256SUMS from the same [GitHub release](https://github.com/itholds/itholds/releases) into a separate empty directory for each tool. For the CLI, follow the migration steps above. Use the version printed on the downloaded archive. From the download directory run the matching command.
 
 ```sh
-# CLI 0.2.0 release archive or verified local build
+# CLI 0.3.0 release archive or verified local build
 sha256sum -c SHA256SUMS &&
   npm install -g --offline \
     --ignore-scripts \
-    ./itholds-cli-0.2.0.tgz
+    ./itholds-cli-0.3.0.tgz
 ```
 
 ```sh

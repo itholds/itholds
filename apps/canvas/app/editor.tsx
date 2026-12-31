@@ -27,12 +27,14 @@ import {
   Trash2,
   Plus,
   Link2,
+  Network,
 } from "lucide-react";
 import { Brand } from "./brand";
 import { ThemeButton } from "./theme";
 import { Graph, Verdict } from "./graph";
 import { Markdown } from "./markdown";
 import { History } from "./history";
+import { arrange } from "./layout";
 import {
   archive,
   readFiles,
@@ -85,6 +87,7 @@ function Tool({
   pressed,
   disabled,
   keys,
+  className,
 }: {
   name: string;
   action: () => void;
@@ -92,9 +95,11 @@ function Tool({
   pressed?: boolean;
   disabled?: boolean;
   keys?: [label: string, aria: string];
+  className?: string;
 }) {
   return (
     <button
+      className={className}
       title={keys ? name + " (" + keys[0] + ")" : name}
       aria-label={name}
       aria-keyshortcuts={keys?.[1]}
@@ -148,6 +153,8 @@ export function Canvas({ folder }: { folder?: Folder }) {
   const [kind, setKind] = useState<Link["type"]>("supports");
   const [pending, setPending] = useState<Board>();
   const [error, fail] = useState("");
+  const [notice, announce] = useState("");
+  const [home, goHome] = useState(0);
   const [mode, setMode] = useState<"Write" | "Preview">("Write");
   const page = useRef<HTMLElement>(null);
   const scrolls = useRef<Record<string, number>>({});
@@ -286,6 +293,23 @@ export function Canvas({ folder }: { folder?: Folder }) {
     requestAnimationFrame(() =>
       document.querySelector<HTMLTextAreaElement>("#statement")?.select(),
     );
+  }
+  // Automatic layout only moves notes when asked and is one undo step.
+  function tidy() {
+    const next = { ...board.positions, ...arrange(board.notes) };
+    const moved = board.notes.filter(
+      ({ claim: { id } }) =>
+        next[id].x !== board.positions[id]?.x ||
+        next[id].y !== board.positions[id]?.y,
+    ).length;
+    announce(
+      moved
+        ? "Arranged " + moved + " notes. Undo restores the previous layout."
+        : "Notes are already arranged.",
+    );
+    if (!moved) return;
+    commit({ ...board, positions: next }, { note: c?.id });
+    goHome((i) => i + 1);
   }
   function update(
     n: Note,
@@ -613,6 +637,7 @@ export function Canvas({ folder }: { folder?: Folder }) {
             findings={claims}
             open={open}
             pan={pan}
+            home={home}
             add={add}
             move={(id, p, nudge) =>
               commit(
@@ -628,7 +653,7 @@ export function Canvas({ folder }: { folder?: Folder }) {
             <Tool name="Pan" pressed={pan} action={() => setPan(true)}>
               <Hand />
             </Tool>
-            <Tool name="Add atom" action={() => add()}>
+            <Tool name="Add atom" className="split" action={() => add()}>
               <SquarePlus />
             </Tool>
             <Tool
@@ -641,10 +666,21 @@ export function Canvas({ folder }: { folder?: Folder }) {
             <Tool name="All notes" action={() => show("All notes")}>
               <List />
             </Tool>
+            <Tool
+              name="Arrange notes"
+              disabled={board.notes.length < 2}
+              action={tidy}
+            >
+              <Network />
+            </Tool>
             {!folder && (
               <>
                 {" "}
-                <Tool name="New map" action={() => show("New map")}>
+                <Tool
+                  name="New map"
+                  className="split"
+                  action={() => show("New map")}
+                >
                   <FilePlus2 />
                 </Tool>
                 <Tool
@@ -657,12 +693,16 @@ export function Canvas({ folder }: { folder?: Folder }) {
             )}
             <Tool
               name="Export Markdown ZIP"
+              className={folder ? "split" : undefined}
               disabled={!current}
               action={download}
             >
               <Download />
             </Tool>
           </div>
+          <p className="sr-only" aria-live="polite">
+            {notice}
+          </p>
           <input
             hidden
             type="file"

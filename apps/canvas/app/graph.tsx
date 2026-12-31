@@ -107,6 +107,8 @@ type Props = {
   move: (id: string, p: Point, nudge?: boolean) => void;
   add: (p?: Point) => void;
   pan: boolean;
+  // Changing this scrolls the canvas back to its start.
+  home?: number;
 };
 export function Graph({
   board,
@@ -116,6 +118,7 @@ export function Graph({
   move,
   add,
   pan,
+  home,
 }: Props) {
   const frame = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
@@ -144,6 +147,7 @@ export function Graph({
   // while the page view hides or narrows it. A hidden viewport has no size
   // and the browser drops its scroll offset.
   const scroll = useRef<Point>(undefined);
+  const hidden = useRef(true);
   function reveal() {
     if (active)
       frame.current
@@ -152,14 +156,13 @@ export function Graph({
   }
   useEffect(() => {
     const el = frame.current!;
-    let hidden = true;
     const observer = new ResizeObserver(() => {
       if (!el.clientWidth) {
-        hidden = true;
+        hidden.current = true;
         return;
       }
-      if (!hidden) return;
-      hidden = false;
+      if (!hidden.current) return;
+      hidden.current = false;
       if (!scroll.current) {
         fit();
         scroll.current = { x: el.scrollLeft, y: el.scrollTop };
@@ -172,6 +175,11 @@ export function Graph({
     return () => observer.disconnect();
   }, [width, height, active]);
   useEffect(reveal, [active, zoom]);
+  useEffect(() => {
+    if (!home) return;
+    frame.current!.scrollTo(0, 0);
+    scroll.current = { x: 0, y: 0 };
+  }, [home]);
   const start = useRef<
     { id: string; x: number; y: number; origin: Point } | undefined
   >(undefined);

@@ -29,7 +29,7 @@
     },
     "packages/cli": {
       "name": "@itholds/cli",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "bin": {
         "itholds": "dist/itholds.cjs",
       },

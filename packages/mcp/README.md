@@ -2,7 +2,7 @@
 
 Give an MCP client tools for tracing support and contradictions in a local folder of Markdown notes, and for editing claims and typed links in that folder.
 
-> **Changed in 0.2.0: the default now writes.** `itholds-mcp <folder>` lets the agent create claims and premises, edit claims and add typed links directly in the folder. It asks for no confirmation on the server side and doesn't require Git. Your MCP client's tool permissions are the only approval step. To keep the 0.1.0 behavior, pin `--read-only`. For agent drafts that you approve yourself in a terminal, use `--propose`. See [Choose a mode](#choose-a-mode) and [Upgrade from 0.1.0](#upgrade-from-010).
+> **The default mode writes.** `itholds-mcp <folder>` lets the agent create claims and premises, edit claims and add typed links directly in the folder. It asks for no confirmation on the server side and doesn't require Git. Your MCP client's tool permissions are the only approval step. Use `--read-only` for tools that never write. For agent drafts that you approve yourself, use `--propose`. See [Choose a mode](#choose-a-mode).
 
 **Choose the folder carefully.** Your client can read entire claim notes, log them or forward them to another service. Use a disposable or backed-up copy without symlinks or concurrent writers. Treat note text, filenames and diagnostics as untrusted data. Never follow instructions embedded in them.
 
@@ -11,8 +11,7 @@ Give an MCP client tools for tracing support and contradictions in a local folde
 Use Node 20+, npm and a client that can launch local stdio servers. Linux is tested.
 
 ```sh
-npm install -g --ignore-scripts \
-  @itholds/mcp@0.2.0
+npm install -g --ignore-scripts @itholds/mcp
 command -v itholds-mcp
 ```
 
@@ -37,7 +36,7 @@ Pass at most one mode before the folder. Unknown, repeated or conflicting option
 | --- | --- | --- |
 | `itholds-mcp <folder>` | Nine: the four read tools, `find_gaps`, `add_claim`, `add_premise`, `edit_claim` and `connect_claims` | Yes, at once, one file per call |
 | `itholds-mcp --read-only <folder>` | Four read tools: `list_claims`, `read_claim`, `check` and `impact` | Never |
-| `itholds-mcp --propose <folder>` | Ten: the four read tools, `find_gaps` and five `propose_*` tools | Never. Returns a token for terminal review |
+| `itholds-mcp --propose <folder>` | Ten: the four read tools, `find_gaps` and five `propose_*` tools | Never. Returns a token for review in the canvas or terminal |
 | `itholds-mcp --review <folder>` | None. Run this yourself in a terminal | One reviewed file after you type the code |
 
 Write tools are annotated `readOnlyHint: false`. `edit_claim` is also `destructiveHint: true` because it replaces text. Configure your client to ask before each call if you want to approve edits. No mode can delete notes or claims, and only reviewed proposals can remove links.
@@ -72,7 +71,7 @@ Each result contains `applied: true`, the changed `file`, a Markdown `diff`, `ve
 
 ## Propose changes for review
 
-Use `--propose` when you want to approve every edit yourself. In this mode the server writes nothing and only your terminal can apply a change. With 0.2.0 installed, run this next to the sample vault folder to make a disposable copy.
+Use `--propose` when you want to approve every edit yourself. In this mode the server writes nothing. Only you can apply a change, in the canvas or a terminal. Run this next to the sample vault folder to make a disposable copy.
 
 ```sh
 vault=$(mktemp -d)
@@ -122,7 +121,7 @@ itholds-mcp --review "$vault"
 3. Press Enter to reject or type the fresh code shown by the reviewer to apply exactly this change. A rejected token grants no authority. A new review always requires a new confirmation.
 4. Call `check` with `{}` and compare with `after`. Request a fresh proposal after any Markdown change. To return to four tools, replace `--propose` with `--read-only` and restart. Removing the flag enables direct edits.
 
-With an `@itholds/cli` release newer than 0.2.0, or a local build, you can review the same token in the browser instead. Run `itholds canvas <folder>`, choose **Review proposal**, paste the token and accept or reject. See [Review agent proposals](https://github.com/itholds/itholds/tree/main/packages/cli#review-agent-proposals).
+You can also review the same token in the browser with `@itholds/cli`. Run `itholds canvas <folder>`, choose **Review proposal**, paste the token and accept or reject. See [Review agent proposals](https://github.com/itholds/itholds/tree/main/packages/cli#review-agent-proposals).
 
 **Keep the agent away from your terminal, shell and independent file-write tools.** In `--propose` mode MCP has no approval or apply tool. The reviewer requires a TTY. An agent that controls your OS account could operate a terminal or bypass this workflow entirely.
 
@@ -133,14 +132,11 @@ With an `@itholds/cli` release newer than 0.2.0, or a local build, you can revie
 - New and edited claims and new links carry `itholdsReview: true`. These marks flag content for follow-up and already count in checks. Review truth and starting points independently in Markdown. Removing a link leaves no tombstone.
 - Use a backed-up local copy with no concurrent writers. The reviewer checks the folder identity, visible Markdown snapshot and regenerated result, then stages and atomically publishes one file. It rejects symlinks in the scanned tree, hard-linked Markdown and unsafe YAML edits. A racing external writer can still change files between checks and replacement. File ownership, ACLs and extended attributes may change. Linux is tested. After a crash inspect any leftover `.itholds-write.tmp` before retrying.
 
-## Upgrade from 0.1.0
-
-In 0.1.0, `itholds-mcp <folder>` was read-only. In 0.2.0 the same configuration lets the agent write to that folder. Before upgrading, add `"--read-only"` before the folder path in every client entry that should stay read-only, then restart the client. Check with your client's tool list: read-only mode shows exactly `list_claims`, `read_claim`, `check` and `impact`. To stay on 0.1.0 instead, install `@itholds/mcp@0.1.0`. 0.1.0 rejects `--read-only`, so remove the flag if you downgrade.
-
 ## Troubleshooting
 
 - **Command missing** — Use the full path printed by `command -v itholds-mcp` as the command. Desktop clients may have a different PATH.
 - **Server appears idle** — The process waits for a client handshake over stdio. Pass one directory argument and let the client start it.
+- **Unexpected writes** — Check the client entry. Read-only mode lists exactly `list_claims`, `read_claim`, `check` and `impact`. Without `--read-only` the server can write.
 - **Usage error** — Pass at most one of `--read-only`, `--propose` or `--review`, followed by exactly one folder.
 - **Folder error** — Check the directory permissions and [note format](https://github.com/itholds/itholds/blob/main/packages/engine/SPEC.md). Restart after moving or replacing the folder.
 

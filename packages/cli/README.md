@@ -8,17 +8,17 @@ Edit linked Markdown claims offline with `itholds canvas`. Use `itholds check` a
 
 Use Node 20+ with npm. Linux is tested. The npm package is `@itholds/cli`. Run it with `itholds`.
 
-The offline canvas requires **0.2.0**. Check availability before installing. If the registry does not list 0.2.0, use a [local build](https://github.com/itholds/itholds#local-build) or a [verified release archive](https://github.com/itholds/itholds#offline-installation). Version 0.1.1 supports `check` and `impact` only.
+Canvas note pages, undo, layout, proposal review, the command palette and dependency tracing need **0.3.0**. Version 0.2.0 has the basic offline canvas, and 0.1.1 supports `check` and `impact` only. Check availability before installing. If the registry does not list 0.3.0, use a [local build](https://github.com/itholds/itholds#local-build) or a [verified release archive](https://github.com/itholds/itholds#offline-installation).
 
 **Upgrading from `itholds@0.1.0`?** The old package was removed from npm. Confirm the new version is available or download its archive first. Then run `npm uninstall --global itholds` before installing the scoped package. Both install the same command.
 
 ```sh
-npm view @itholds/cli@0.2.0 version &&
-  npm install -g --ignore-scripts @itholds/cli@0.2.0 &&
+npm view @itholds/cli@0.3.0 version &&
+  npm install -g --ignore-scripts @itholds/cli@0.3.0 &&
   itholds --version
 ```
 
-Expect `0.2.0`. If npm reports `EEXIST`, check `command -v itholds` and `npm prefix --global` for another installation. Avoid forced overwrites.
+Expect `0.3.0`. If npm reports `EEXIST`, check `command -v itholds` and `npm prefix --global` for another installation. Avoid forced overwrites.
 
 ## Try the ferry example
 
@@ -57,6 +57,16 @@ itholds canvas ./notes --no-open
 The first command opens your browser. Both commands print a private URL and serve the bundled app offline at a random port on 127.0.0.1. Anyone with the URL and access to this loopback port can read and edit claims. Keep the URL private. Press Ctrl+C to stop the server and expire the session. For development only, `ITHOLDS_CANVAS_DIR` can point to a separate trusted build containing `index.html`, `app.js` and `app.css`. That code gets the same access to notes.
 
 The canvas reads visible top-level UTF-8 `.md` files only. Use a flat folder so that the recursive `check` command sees the same claims. Ordinary Markdown stays out of the map. Use distinct filenames up to 255 UTF-8 bytes including the extension. Symlinks and hard links to notes, invalid claim metadata, files over 8 MiB or more than 32 MiB of Markdown prevent opening. Each save request is limited to 32 MiB of JSON. Browser layout storage is scoped to the origin and folder and may reset on a new launch.
+
+### Work in the canvas
+
+Version 0.3.0 adds these to the canvas, along with proposal review below.
+
+- **Note pages.** Select a note to open its Markdown page beside the map, or expand it to a full page. The page lists incoming and outgoing links by type and explains the current state. **Preview** renders the body without loading anything from the network.
+- **Undo and redo.** Ctrl+Z and Ctrl+Shift+Z or Ctrl+Y, or ⌘Z and ⇧⌘Z, cover text, links, starting points and layout. Typing groups into steps. Outside changes and **Load disk** clear the history so undo never restores older folder contents.
+- **Arrange notes.** One click lays the map out deterministically from IDs and links. It moves positions only, never writes Markdown and is one undo step.
+- **Commands.** Press Ctrl+K, or ⌘K, to search notes by ID, title, statement or body and run any available action. **Create claim** adds a note from your text.
+- **Dependencies.** On a note page, **Highlight dependencies** tags notes upstream, downstream or in a support cycle, following full and joint support. **Preview withdrawing** lists the state changes `itholds impact` would report for that note. Both are read-only and never change notes or undo history.
 
 ### Review agent proposals
 

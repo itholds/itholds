@@ -22,7 +22,9 @@ Use Node 20+ and npm for the command line or MCP. Linux is tested. macOS and Win
 
 The npm package is `@itholds/cli`. Run it with `itholds`.
 
-**Upgrading from `itholds@0.1.0`?** Run `npm uninstall --global itholds` first. Both packages install the same command. If npm reports `EEXIST`, check `command -v itholds` and `npm prefix --global` for another installation. Avoid forced overwrites.
+**Upgrading from `itholds@0.1.0`?** Check that `npm view @itholds/cli@0.1.1 version` returns `0.1.1` or download the [verified archive](https://github.com/itholds/itholds/releases/tag/cli-v0.1.1) first. Then run `npm uninstall --global itholds` before installing the scoped package. Both packages install the same command.
+
+If npm reports `EEXIST`, check `command -v itholds` and `npm prefix --global` for another installation. Avoid forced overwrites.
 
 ```sh
 npm install -g --ignore-scripts \

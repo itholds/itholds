@@ -90,8 +90,8 @@ def verify_metadata():
                     set(meta["scripts"]) != {"build", "test", "check", "prepack"}):
                 raise SystemExit(f"Check publication metadata in {base}")
         data = bundle.read_bytes()
-        if package == "mcp" and any(x in data for x in (b"create_claim", b"add_link", b"--write", b".itholds-write.tmp")):
-            raise SystemExit("Write functionality in release bundle")
+        if package == "mcp" and any(x in data for x in (b"create_claim", b"add_link", b"--write", b"ITHOLDS_SOURCE_WRITES")):
+            raise SystemExit("Legacy direct writes in release bundle")
         if any(x in data for x in (str(Path.cwd()).encode(), b"/Users/", b"/home/", b"sourceMappingURL=")):
             raise SystemExit(f"Local path or source map in {bundle}")
 

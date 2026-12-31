@@ -959,3 +959,118 @@ kbd {
     display: none;
   }
 }
+
+/* Dependency trace. Every role also has a visible text tag. */
+.trace-bar {
+  bottom: 20px;
+  left: 200px;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 5px 5px 14px;
+  max-width: calc(100% - 220px);
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--muted);
+}
+.trace-bar strong {
+  color: var(--ink);
+}
+.trace-bar svg,
+.trace-actions svg {
+  width: 16px;
+  height: 16px;
+}
+.atom[data-trace="none"] {
+  color: var(--muted);
+}
+.atom[data-trace="none"] .contour {
+  color: var(--rule);
+}
+.atom[data-trace="source"] .contour {
+  color: var(--ink);
+  stroke-width: 2.5;
+}
+.atom[data-trace="upstream"] .contour,
+.atom[data-trace="downstream"] .contour,
+.atom[data-trace="cycle"] .contour {
+  stroke-width: 2;
+}
+.trace-tag {
+  position: absolute;
+  top: -13px;
+  left: 14px;
+  padding: 3px 9px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: var(--paper);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--ink);
+}
+[data-trace="upstream"] > .trace-tag {
+  color: var(--accent);
+}
+[data-trace="downstream"] > .trace-tag {
+  color: var(--holds);
+}
+[data-trace="cycle"] > .trace-tag {
+  color: var(--gap);
+}
+.atom[data-change] > .trace-tag {
+  background: var(--wash);
+  border-style: dashed;
+}
+.wires[data-tracing] g:not([data-trace]) {
+  opacity: 0.18;
+}
+.wires g[data-trace] {
+  stroke-width: 3;
+}
+.wires g[data-trace="upstream"] {
+  color: var(--accent);
+}
+.wires g[data-trace="downstream"] {
+  color: var(--holds);
+}
+.trace-actions {
+  flex-wrap: wrap;
+  justify-content: start;
+  gap: 6px;
+  margin: 10px 0;
+}
+.trace-actions > button:first-of-type {
+  margin-left: 0;
+}
+.trace-actions button {
+  border: 1px solid var(--rule);
+  padding: 4px 12px;
+}
+.trace-note {
+  font-size: 14px;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.dependencies code {
+  font-size: 13px;
+}
+@media (max-width: 800px) {
+  .trace-bar {
+    bottom: 72px;
+    left: 8px;
+    right: 8px;
+    max-width: none;
+    flex-wrap: wrap;
+    white-space: normal;
+    justify-content: space-between;
+  }
+}
+@media (forced-colors: active) {
+  .trace-tag {
+    forced-color-adjust: none;
+    color: CanvasText;
+    background: Canvas;
+    border-color: CanvasText;
+  }
+}

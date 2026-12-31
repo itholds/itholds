@@ -38,6 +38,7 @@ import { History } from "./history";
 import { arrange } from "./layout";
 import { ProposalReview } from "./review";
 import { Palette, type Command } from "./palette";
+import { Dependencies, TraceBar, summary, type Trace } from "./trace";
 import {
   archive,
   readFiles,
@@ -45,6 +46,7 @@ import {
   restore,
   position,
   evaluate,
+  explore,
   explain,
   edges,
   sample,
@@ -170,6 +172,9 @@ export function Canvas({ folder }: { folder?: Folder }) {
   const [notice, announce] = useState("");
   const [home, goHome] = useState(0);
   const [mode, setMode] = useState<"Write" | "Preview">("Write");
+  // A dependency trace is a read-only overlay. It never enters the board,
+  // undo history or the folder.
+  const [trace, setTrace] = useState<Trace>();
   // Focus returns here when the command palette closes without moving it.
   const back = useRef<Element | null>(null);
   const page = useRef<HTMLElement>(null);
@@ -185,6 +190,19 @@ export function Canvas({ folder }: { folder?: Folder }) {
   const c = current?.claim;
   const { claims } = evaluate(board.notes);
   const links = edges(board.notes);
+  const found =
+    trace && board.notes.some((n) => n.claim.id === trace.id)
+      ? explore(board.notes, trace.id, trace.withdraw)
+      : undefined;
+  function traceWith(next: Trace) {
+    setTrace(next);
+    const result = explore(board.notes, next.id, next.withdraw);
+    announce("Tracing " + next.id + ": " + summary(result) + ".");
+  }
+  function untrace() {
+    setTrace(undefined);
+    announce("Dependency trace cleared.");
+  }
   const review = board.notes
     .filter(
       (n) =>
@@ -406,6 +424,38 @@ export function Canvas({ folder }: { folder?: Folder }) {
         hint: c.id,
         run: () => update(current, { itholdsAccepted: !c.itholdsAccepted }),
       },
+      current && {
+        id: "trace",
+        label:
+          found?.id === c.id
+            ? "Clear dependency trace"
+            : "Highlight dependencies",
+        hint: c.id + " · upstream and downstream",
+        run: () =>
+          found?.id === c.id
+            ? untrace()
+            : traceWith({ id: c.id, withdraw: false }),
+      },
+      current && {
+        id: "withdraw",
+        label:
+          found?.id === c.id && trace?.withdraw
+            ? "Stop withdrawal preview"
+            : "Preview withdrawing " + c.id,
+        hint: "Impact · dependencies",
+        run: () =>
+          traceWith({
+            id: c.id,
+            withdraw: !(found?.id === c.id && trace?.withdraw),
+          }),
+      },
+      found &&
+        found.id !== c?.id && {
+          id: "untrace",
+          label: "Clear dependency trace",
+          hint: found.id,
+          run: untrace,
+        },
       {
         id: "theme",
         label: dark ? "Use light theme" : "Use dark theme",
@@ -618,6 +668,11 @@ export function Canvas({ folder }: { folder?: Folder }) {
         (e.target as HTMLElement).closest("textarea,input,select,dialog")
       )
         return;
+      if (e.key === "Escape" && trace) {
+        e.preventDefault();
+        untrace();
+        return;
+      }
       if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key === "a") {
         e.preventDefault();
         add();
@@ -792,6 +847,7 @@ export function Canvas({ folder }: { folder?: Folder }) {
             open={open}
             pan={pan}
             home={home}
+            found={found}
             add={add}
             move={(id, p, nudge) =>
               commit(
@@ -859,6 +915,9 @@ export function Canvas({ folder }: { folder?: Folder }) {
               <Download />
             </Tool>
           </div>
+          {found && (
+            <TraceBar found={found} set={traceWith} clear={untrace} />
+          )}
           <p className="sr-only" aria-live="polite">
             {notice}
           </p>
@@ -1003,6 +1062,16 @@ export function Canvas({ folder }: { folder?: Folder }) {
               <h3>Why it shows {claims[c.id].state}</h3>
               <p>{explain(claims[c.id])}</p>
             </div>
+            <Dependencies
+              id={c.id}
+              trace={trace}
+              found={found}
+              board={board}
+              claims={claims}
+              set={traceWith}
+              clear={untrace}
+              open={(id) => open(id, true)}
+            />
             <section className="links" aria-labelledby="incoming">
               <h3 id="incoming">Incoming links</h3>
               {links.some((e) => e.to === c.id) ? (

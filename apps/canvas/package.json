@@ -6,7 +6,7 @@
   "scripts": {
     "build": "bun build.ts",
     "test": "bun test",
-    "test:browser": "node tests/paired.mjs",
+    "test:browser": "node tests/paired.mjs && node tests/dependencies.mjs",
     "check": "tsc --noEmit"
   },
   "dependencies": {

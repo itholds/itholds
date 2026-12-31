@@ -145,7 +145,6 @@ jobs:
         run: |
           set -euo pipefail
           test "$(npm --version)" = 11.21.3
-          file="itholds-$VERSION.tgz"
-          if [[ "$PRODUCT" == mcp ]]; then file="itholds-mcp-$VERSION.tgz"; fi
+          file="itholds-$PRODUCT-$VERSION.tgz"
           grep -Fq "  $file" SHA256SUMS
           npm publish "./$file" --ignore-scripts --access public --registry=https://registry.npmjs.org/

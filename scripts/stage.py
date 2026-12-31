@@ -27,8 +27,8 @@ for product in ("cli", "mcp", "obsidian"):
                 if check.read(f"itholds/{source.name}") != source.read_bytes():
                     raise SystemExit("Plugin zip mismatch")
     else:
-        binary = "itholds" if product == "cli" else "itholds-mcp"
-        shutil.copyfile(npm / f"{binary}-{version}.tgz", dest / f"{binary}-{version}.tgz")
+        archive = f"itholds-{product}-{version}.tgz"
+        shutil.copyfile(npm / archive, dest / archive)
     files = sorted(dest.iterdir())
     (dest / "SHA256SUMS").write_text("".join(
         f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in files))

@@ -10,7 +10,7 @@ After merging, verify the public main SHA and green checks. Run from the reposit
 
 ```sh
 product=cli
-version=0.1.0
+version=0.1.1
 commit=$(gh api repos/itholds/itholds/commits/main --jq .sha)
 echo "$commit"
 gh workflow run release.yml --ref main -f product="$product" -f version="$version" -f commit="$commit" -f mode=verify
@@ -21,11 +21,15 @@ Inspect the successful run and its artifact. To create the public GitHub release
 
 ## npm owner setup
 
-Only the CLI (`itholds`) and server (`@itholds/mcp`, executable `itholds-mcp`) are npm candidates. Use a verified owner account with 2FA. Confirm `npm whoami`, scope control and publish rights in npm, and check `npm view PACKAGE maintainers`. A 404 cannot establish availability or ownership. Stop if the name or scope belongs to someone else. Do not install unverified packages by name.
+The CLI uses `@itholds/cli` (executable `itholds`, archive `itholds-cli-0.1.1.tgz` for the first scoped release). The read-only server uses `@itholds/mcp` (executable `itholds-mcp`). Leave the original `itholds@0.1.0` and `cli-v0.1.0` archive `itholds-0.1.0.tgz` intact. Never publish a scoped build under the old name. Test upgrading in a temporary global prefix by removing the old package first. Both install the same executable.
+
+The CLI migration does not release MCP or Obsidian. Changes to a packaged README affect the next archive. Use the historical tag to reproduce an older release.
+
+Use a verified owner account with 2FA. Confirm `npm whoami`, scope control and publish rights in npm, and check `npm view PACKAGE maintainers`. A 404 cannot establish availability or ownership. Stop if the name or scope belongs to someone else. Do not install unverified packages by name.
 
 For a new package without settings, the owner must first bootstrap it. After release approval, download the matching GitHub tarball and SHA256SUMS into a clean directory outside the workspace. Verify the release and sign in interactively on a trusted machine. Publish only the selected verified archive using `sha256sum -c SHA256SUMS && npm publish ./*.tgz --ignore-scripts --access public --registry=https://registry.npmjs.org/`. This initial manual publication does not have Actions provenance. Never publish that version again.
 
-Before the next version, configure [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/) in each package’s settings. Select GitHub Actions, organization `itholds`, repository `itholds`, workflow filename `release.yml`, environment `npm` and explicitly allow direct `npm publish`. Require two-factor authentication and disallow tokens. Create the configuration within two days of its first successful workflow publish or recreate it if expired. Verify with `npm trust list PACKAGE`.
+Before the next version, configure [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/) in each package’s settings. Select GitHub Actions, organization `itholds`, repository `itholds`, workflow filename `release.yml`, environment `npm` and explicitly allow direct `npm publish`. Require two-factor authentication and disallow tokens. Check each package separately with `npm trust list PACKAGE`. A new configuration must complete its first successful trusted publish **within two days after creation**. A manual bootstrap does not validate it. If it expires, delete the expired configuration and recreate it just before the next approved release. The deadline applies to initial validation, not subsequent releases.
 
 For an unpublished version with trust in place, use the same reviewed main commit and version as the GitHub release. Dispatch before main advances.
 

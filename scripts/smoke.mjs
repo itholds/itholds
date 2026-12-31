@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { runInNewContext } from "node:vm";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -44,15 +44,18 @@ try {
   assert.equal(code, 0);
 }
 
-const denied = spawnSync(server, ["--write", vault], {
-  cwd, timeout: 5000, env: { ...process.env, ITHOLDS_SOURCE_WRITES: "enabled" },
-});
-assert.equal(denied.status, 2);
-assert.match(denied.stderr.toString(), /Usage/);
+// Unknown and conflicting modes fail closed before reading notes.
+for (const args of [["--write", vault], ["--read-only", "--propose", vault], ["--propose", "--review", vault], [vault, vault], []]) {
+  const denied = spawnSync(server, args, { cwd, timeout: 5000, env: { ...process.env, ITHOLDS_SOURCE_WRITES: "enabled" } });
+  assert.equal(denied.status, 2, args.join(" "));
+  assert.match(denied.stderr.toString(), /Usage/);
+}
+const tree = dir => Object.fromEntries(readdirSync(dir).sort().map(name => [name, readFileSync(join(dir, name), "utf8")]));
+const pristine = tree(vault);
 
 const client = new Client({ name: "archive-test", version: "1" });
 try {
-  await client.connect(new StdioClientTransport({ command: server, args: [vault], cwd }));
+  await client.connect(new StdioClientTransport({ command: server, args: ["--read-only", vault], cwd }));
   assert.equal(client.getServerVersion().version, version("mcp"));
   const { tools } = await client.listTools();
   assert.deepEqual(tools.map(t => t.name).sort(), ["check", "impact", "list_claims", "read_claim"]);
@@ -122,6 +125,66 @@ try {
   await proposer.close();
   rmSync(copy, { recursive: true, force: true });
 }
+
+// The default applies supported edits directly to a disposable copy.
+const direct = mkdtempSync(join(tmpdir(), "itholds-smoke-"));
+cpSync(vault, direct, { recursive: true });
+const race = join(mkdtempSync(join(tmpdir(), "itholds-race-")), "race.cjs");
+const editor = new Client({ name: "archive-test", version: "1" });
+try {
+  await editor.connect(new StdioClientTransport({ command: server, args: [direct], cwd }));
+  const { tools } = await editor.listTools();
+  const hints = Object.fromEntries(tools.map(t => [t.name, t.annotations]));
+  assert.deepEqual(Object.keys(hints).sort(), ["add_claim", "add_premise", "check", "connect_claims", "edit_claim",
+    "find_gaps", "impact", "list_claims", "read_claim"]);
+  for (const name of ["add_claim", "add_premise", "connect_claims", "edit_claim"])
+    assert.equal(hints[name].readOnlyHint, false, name);
+  assert.equal(hints.edit_claim.destructiveHint, true);
+  assert.ok(tools.every(t => !t.annotations.openWorldHint));
+  const call = async (name, args) => {
+    const result = await editor.callTool({ name, arguments: args });
+    assert.ok(!result.isError, name + JSON.stringify(result.content));
+    return result.structuredContent;
+  };
+  const cliCheck = () => JSON.parse(execFileSync(cli, ["check", direct, "--json"], { cwd }));
+  const before = tree(direct);
+  for (const [name, args] of [["add_claim", { id: "x", title: "X", claim: "X.", itholdsAccepted: true }],
+    ["disconnect_claims", { from: "notice", link: { type: "supports", to: "sign" } }], ["propose_claim", { id: "x", title: "X", claim: "X." }]])
+    assert.equal((await editor.callTool({ name, arguments: args })).isError, true, name);
+  assert.deepEqual(tree(direct), before);
+  const premise = await call("add_premise", { id: "radio", title: "Radio call", claim: "The captain confirmed West Pier.", to: "sign" });
+  assert.equal(premise.applied, true);
+  assert.equal(premise.file, "radio.md");
+  assert.deepEqual(premise.verdicts, [{ id: "radio", before: null, after: "Gap" }]);
+  assert.deepEqual(premise.after, cliCheck());
+  const edit = await call("edit_claim", { id: "draft", claim: "The draft timetable lists East Pier." });
+  assert.equal(edit.file, "draft.md");
+  assert.match(readFileSync(join(direct, "draft.md"), "utf8"), /itholdsAccepted: false/);
+  assert.ok(!edit.after.startingPoints.includes("draft"));
+  assert.ok(edit.verdicts.length > 0);
+  assert.deepEqual(edit.after, cliCheck());
+  assert.deepEqual(await call("impact", { id: "radio" }), JSON.parse(execFileSync(cli, ["impact", direct, "radio", "--json"], { cwd })));
+} finally {
+  await editor.close();
+}
+// A concurrent editor during the write makes the default refuse and leave that edit intact.
+writeFileSync(race, `const fs = require("node:fs"), sync = fs.fsyncSync;
+fs.fsyncSync = fd => { sync(fd); fs.fsyncSync = sync; fs.appendFileSync(${JSON.stringify(join(direct, "fare.md"))}, "Edited elsewhere.\\n"); };`);
+const racer = new Client({ name: "archive-test", version: "1" });
+try {
+  await racer.connect(new StdioClientTransport({ command: process.execPath, args: ["--require", race, server, direct], cwd }));
+  const fare = readFileSync(join(direct, "fare.md"), "utf8");
+  const result = await racer.callTool({ name: "connect_claims", arguments: { from: "fare", link: { type: "contradicts", to: "radio" } } });
+  assert.equal(result.isError, true);
+  assert.match(JSON.stringify(result.content), /changed/);
+  assert.equal(readFileSync(join(direct, "fare.md"), "utf8"), fare + "Edited elsewhere.\n");
+  assert.ok(!readdirSync(direct).includes(".itholds-write.tmp"));
+} finally {
+  await racer.close();
+  rmSync(direct, { recursive: true, force: true });
+  rmSync(dirname(race), { recursive: true, force: true });
+}
+assert.deepEqual(tree(vault), pristine);
 
 // Load the distributed CommonJS file using only the host API it needs at startup.
 const host = { Plugin: class {}, ItemView: class {} };

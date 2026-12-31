@@ -94,7 +94,7 @@ try {
     await client.connect(
       new StdioClientTransport({
         command: process.execPath,
-        args: [serverPath, vault],
+        args: [serverPath, "--read-only", vault],
       }),
     );
     try {

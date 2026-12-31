@@ -49,7 +49,9 @@ npm install -g --ignore-scripts \
   @itholds/mcp@0.2.0
 ```
 
-Set your client's stdio command to `itholds-mcp` with the absolute path to the copy as its only argument. Call `check` with `{}`. The server is read-only by default. Clients may log or forward complete notes. With MCP 0.2.0, add `--propose` before the path to let an agent draft single-file edits, then approve or reject each one yourself with `itholds-mcp --review` in a separate terminal. [Client configuration, tools and review](packages/mcp)
+**Changed in MCP 0.2.0:** `itholds-mcp <folder>` now lets the agent create, edit and link claims directly in that folder, with no confirmation and no Git requirement. Add `--read-only` before the path for the four read-only tools of 0.1.0, or `--propose` to approve each edit yourself with `itholds-mcp --review` in a separate terminal. Existing 0.1.0 client entries start writing after the upgrade unless you add `--read-only`.
+
+Set your client's stdio command to `itholds-mcp` with `--read-only` and the absolute path to the copy as arguments. Call `check` with `{}`. Clients may log or forward complete notes. [Modes, tools, review and upgrade notes](packages/mcp)
 
 Remove the scoped tools individually with `npm uninstall --global @itholds/cli` or `npm uninstall --global @itholds/mcp`.
 

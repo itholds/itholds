@@ -7,7 +7,7 @@
   "scripts": {
     "check": "tsc --noEmit && tsc -p tsconfig.minimum.json",
     "test": "bun test",
-    "build": "esbuild main.ts --bundle --platform=browser --target=es2022 --format=cjs --external:obsidian --minify --metafile=build-meta.json --outfile=main.js"
+    "build": "esbuild main.ts --bundle --platform=browser --target=es2022 --format=cjs --external:obsidian --external:child_process --external:fs --minify --metafile=build-meta.json --outfile=main.js"
   },
   "devDependencies": {
     "@types/bun": "1.5.0",

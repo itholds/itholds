@@ -186,25 +186,111 @@ try {
 }
 assert.deepEqual(tree(vault), pristine);
 
-// Load the distributed CommonJS file using only the host API it needs at startup.
-const host = { Plugin: class {}, ItemView: class {} };
+// Load the distributed CommonJS file with a simulated desktop host. Node modules load only on demand.
+const notices = [], opened = [], unload = [], saved = [];
+class TFolder {
+  constructor(path, parent) { Object.assign(this, { path, parent }); }
+  isRoot() { return this.path === "/"; }
+}
+class FileSystemAdapter { constructor(base) { this.base = base; } getBasePath() { return this.base; } }
+class MarkdownView { constructor(file) { this.file = file; } async save() { saved.push(this.file.path); } }
+const host = {
+  Plugin: class {}, ItemView: class {}, Modal: class {}, FuzzySuggestModal: class {}, PluginSettingTab: class {},
+  Setting: class {}, TFile: class {}, TFolder, FileSystemAdapter, MarkdownView, Platform: { isDesktopApp: true },
+  Notice: class { constructor(message) { notices.push(message); } },
+};
+const nodeModules = { child_process: await import("node:child_process"), fs: await import("node:fs") };
+const loaded = [];
 const mod = { exports: {} };
 runInNewContext(readFileSync(plugin + "/main.js", "utf8"), {
-  module: mod, exports: mod.exports, require(name) { assert.equal(name, "obsidian"); return host; },
+  module: mod, exports: mod.exports, setTimeout, clearTimeout,
+  window: { open: url => { opened.push(url); } },
+  require(name) {
+    loaded.push(name);
+    if (name === "obsidian") return host;
+    assert.ok(name in nodeModules, name);
+    return nodeModules[name];
+  },
 });
+assert.deepEqual(loaded, ["obsidian"]);
+// Synthetic notes in folders whose names need quoting in a shell.
+const desk = mkdtempSync(join(tmpdir(), "itholds plugin "));
+const notes = join(desk, "My vault", "Ferry notes $(touch x); 'a'");
+cpSync(vault, notes, { recursive: true });
+const before = tree(notes);
+const folder = new TFolder("Ferry notes $(touch x); 'a'");
 const instance = new mod.exports.default();
-let view, command, revealed;
+const commands = {}, menus = [];
+let view, revealed, data = {};
 const leaf = { async setViewState(state) { assert.equal(state.type, view); } };
-instance.app = { workspace: {
-  getLeavesOfType: () => [], getRightLeaf: () => leaf, revealLeaf: target => { revealed = target; },
-} };
+const openEditor = { view: new MarkdownView({ path: folder.path + "/sign.md", parent: folder }) };
+const other = { view: new MarkdownView({ path: "elsewhere.md", parent: new TFolder("/") }) };
+instance.app = {
+  vault: { adapter: new FileSystemAdapter(join(desk, "My vault")) },
+  workspace: {
+    getLeavesOfType: type => type === "markdown" ? [openEditor, other] : [],
+    getRightLeaf: () => leaf, revealLeaf: target => { revealed = target; },
+    on: (name, callback) => { assert.equal(name, "file-menu"); menus.push(callback); },
+  },
+};
 instance.registerView = (name, factory) => {
   view = name;
   assert.equal(factory(leaf).getViewType(), name);
 };
-instance.addCommand = value => { command = value; };
-instance.onload();
-assert.equal(view, "itholds-claims");
-assert.equal(command.id, "open-claims");
-await command.callback();
+instance.addCommand = value => { commands[value.id] = value; };
+instance.registerEvent = instance.addSettingTab = instance.registerDomEvent = () => {};
+instance.register = callback => { unload.push(callback); };
+instance.loadData = async () => data;
+await instance.onload();
+assert.deepEqual(Object.keys(commands), ["open-claims", "open-local-canvas", "stop-local-canvas"]);
+assert.equal(commands["stop-local-canvas"].checkCallback(true), false);
+await commands["open-claims"].callback();
 assert.equal(revealed, leaf);
+assert.deepEqual(loaded, ["obsidian"]);
+
+async function openFromMenu(target) {
+  const items = [];
+  const item = { setTitle: title => (item.title = title, item), setIcon: () => item, onClick: click => (item.click = click, item) };
+  menus[0]({ addItem: build => { build(item); items.push(item); } }, target);
+  if (!items.length) return;
+  assert.equal(item.title, "Open in local canvas");
+  const count = notices.length;
+  item.click();
+  for (let i = 0; i < 300 && notices.length === count; i++) await new Promise(r => setTimeout(r, 50));
+  return notices.at(-1);
+}
+assert.equal(await openFromMenu(new TFolder(".obsidian")), undefined);
+// A missing CLI explains what to install without starting anything.
+data.cli = join(desk, "no cli", "itholds");
+instance.settings.cli = data.cli;
+assert.match(await openFromMenu(folder), /Itholds CLI not found/);
+assert.equal(opened.length, 0);
+instance.settings.cli = "itholds canvas";
+assert.match(await openFromMenu(folder), /absolute path/);
+// The installed CLI opens the chosen folder after saving its open editor.
+instance.settings.cli = cli;
+saved.length = 0;
+assert.match(await openFromMenu(folder), /Local canvas opened/);
+assert.deepEqual([...new Set(loaded)], ["obsidian", "child_process", "fs"]);
+assert.deepEqual(saved, [folder.path + "/sign.md"]);
+assert.equal(opened.length, 1);
+const link = new URL(opened[0]);
+assert.equal(link.hostname, "127.0.0.1");
+const map = await fetch(link.origin + "/api/map", { headers: { Authorization: "Bearer " + link.hash.slice("#session=".length) } });
+assert.equal(map.status, 200);
+assert.equal((await map.json()).files.length, 4);
+assert.match(await openFromMenu(folder), /reopened/);
+assert.deepEqual(opened, [opened[0], opened[0]]);
+assert.equal(commands["stop-local-canvas"].checkCallback(true), true);
+// Unloading the plugin expires the session.
+for (const callback of unload) callback();
+assert.equal(commands["stop-local-canvas"].checkCallback(true), false);
+let closed = false;
+for (let i = 0; i < 100 && !closed; i++) {
+  await new Promise(r => setTimeout(r, 50));
+  closed = await fetch(link.origin + "/").then(() => false, () => true);
+}
+assert.ok(closed, "Canvas server kept running after unload");
+assert.deepEqual(tree(notes), before);
+assert.ok(!readdirSync(desk).includes("x") && !readdirSync(join(desk, "My vault")).includes("x"));
+rmSync(desk, { recursive: true, force: true });

@@ -1,12 +1,17 @@
-import { ItemView, Plugin, TFile, WorkspaceLeaf, type TAbstractFile } from "obsidian";
+import { FileSystemAdapter, FuzzySuggestModal, ItemView, MarkdownView, Modal, Notice, Platform, Plugin,
+  PluginSettingTab, Setting, TFile, TFolder, WorkspaceLeaf, type App, type TAbstractFile } from "obsidian";
 import { reviewWarning, stateMeanings } from "itholds-engine/report";
+import { Canvases, cliCommand, defaultCli, folderPath, type Host } from "./launch";
 import { NoteIndex, type Report } from "./model";
 import { copy, explain, relationship, states } from "./wording";
 
 const viewType = "itholds-claims";
 
 export default class ItholdsPlugin extends Plugin {
-  onload() {
+  settings = { cli: "" };
+  private canvases?: Canvases;
+
+  async onload() {
     this.registerView(viewType, leaf => new ClaimsView(leaf));
     this.addCommand({
       id: "open-claims",
@@ -20,6 +25,111 @@ export default class ItholdsPlugin extends Plugin {
         await workspace.revealLeaf(leaf);
       },
     });
+    this.addCommand({
+      id: "open-local-canvas",
+      name: "Open folder in local canvas",
+      callback: () => new FolderModal(this.app, folder => void this.openCanvas(folder)).open(),
+    });
+    this.addCommand({
+      id: "stop-local-canvas",
+      name: "Stop local canvas",
+      checkCallback: checking => {
+        if (!this.canvases?.count) return false;
+        if (!checking) new StopModal(this.app, () => this.canvases?.stop()).open();
+        return true;
+      },
+    });
+    this.registerEvent(this.app.workspace.on("file-menu", (menu, file) => {
+      if (!(file instanceof TFolder) || hidden(file.path)) return;
+      menu.addItem(item => item.setTitle("Open in local canvas").setIcon("network")
+        .onClick(() => void this.openCanvas(file)));
+    }));
+    this.addSettingTab(new Settings(this));
+    // Closing or reloading the window expires every canvas session this plugin started.
+    this.register(() => this.canvases?.stop());
+    this.registerDomEvent(window, "beforeunload", () => this.canvases?.stop());
+    Object.assign(this.settings, await this.loadData());
+  }
+
+  private async openCanvas(folder: TFolder) {
+    const { adapter } = this.app.vault;
+    if (!Platform.isDesktopApp || !(adapter instanceof FileSystemAdapter))
+      return void new Notice("The local canvas needs Obsidian desktop with a vault on disk.");
+    try {
+      const host = nodeHost();
+      const cli = cliCommand(this.settings.cli);
+      const path = folderPath(adapter.getBasePath(), folder.path, host.realpath);
+      this.canvases ??= new Canvases(host, message => new Notice(message, 10000));
+      if (!this.canvases.running(path)) await this.saveOpenNotes(folder);
+      const result = await this.canvases.open(cli, path);
+      new Notice(result === "started"
+        ? "Local canvas opened in your browser. Avoid editing its notes here until you stop it."
+        : "Local canvas reopened in your browser.", 8000);
+    } catch (error) {
+      new Notice(error instanceof Error ? error.message : String(error), 10000);
+    }
+  }
+
+  // Write pending editor changes so the canvas starts from what is on screen.
+  private async saveOpenNotes(folder: TFolder) {
+    for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
+      const { view } = leaf;
+      if (view instanceof MarkdownView && view.file?.parent === folder) await view.save();
+    }
+  }
+}
+
+function nodeHost(): Host {
+  // Load Node only for an explicit desktop action so the plugin itself starts without it.
+  const { spawn } = require("child_process") as typeof import("node:child_process");
+  const { realpathSync } = require("fs") as typeof import("node:fs");
+  return { spawn, realpath: path => realpathSync.native(path), open: url => void window.open(url) };
+}
+
+const hidden = (path: string) => path.split("/").some(part => part.startsWith("."));
+
+class FolderModal extends FuzzySuggestModal<TFolder> {
+  constructor(app: App, private choose: (folder: TFolder) => void) {
+    super(app);
+    this.setPlaceholder("Choose a notes folder for the local canvas");
+  }
+  getItems() {
+    return this.app.vault.getAllLoadedFiles()
+      .filter((file): file is TFolder => file instanceof TFolder && !hidden(file.path));
+  }
+  getItemText(folder: TFolder) { return folder.isRoot() ? "/ (vault root)" : folder.path; }
+  onChooseItem(folder: TFolder) { this.choose(folder); }
+}
+
+class StopModal extends Modal {
+  constructor(app: App, private stop: () => void) { super(app); }
+  onOpen() {
+    this.titleEl.setText("Stop local canvas?");
+    this.contentEl.createEl("p", {
+      text: "Open canvas tabs can no longer save. Wait for Saved to folder or choose Export draft first.",
+    });
+    new Setting(this.contentEl)
+      .addButton(button => button.setButtonText("Cancel").onClick(() => this.close()))
+      .addButton(button => button.setButtonText("Stop").setWarning().onClick(() => {
+        this.stop();
+        this.close();
+        new Notice("Local canvas stopped.");
+      }));
+  }
+  onClose() { this.contentEl.empty(); }
+}
+
+class Settings extends PluginSettingTab {
+  constructor(private plugin: ItholdsPlugin) { super(plugin.app, plugin); }
+  display() {
+    this.containerEl.empty();
+    new Setting(this.containerEl)
+      .setName("Itholds CLI")
+      .setDesc("Leave empty to find itholds on PATH, or enter the absolute path to the installed executable. Itholds runs it without a shell only when you open a canvas.")
+      .addText(text => text.setPlaceholder(defaultCli).setValue(this.plugin.settings.cli).onChange(async value => {
+        this.plugin.settings.cli = value.trim();
+        await this.plugin.saveData(this.plugin.settings);
+      }));
   }
 }
 

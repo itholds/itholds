@@ -25,7 +25,8 @@ def bundled_roots(package):
     if package == "obsidian":
         external = {item["path"] for output in graph["outputs"].values()
                     for item in output["imports"]}
-        if external != {"obsidian"}:
+        # Node modules load only when a desktop user opens a local canvas.
+        if external != {"obsidian", "child_process", "fs"}:
             raise SystemExit(f"Unexpected plugin imports: {external}")
     roots = {}
     for source in graph["inputs"]:

@@ -42,14 +42,14 @@ With CLI 0.2.0, run `itholds canvas .` in a disposable copy of the sample vault.
 
 Use `itholds canvas . --no-open` to print the private link without opening a browser. Keep the link private because it grants write access. Press Ctrl+C to stop. See [limits and recovery](packages/cli/README.md#local-canvas) before editing your own notes.
 
-### Read-only MCP
+### MCP
 
 ```sh
 npm install -g --ignore-scripts \
-  @itholds/mcp@0.1.0
+  @itholds/mcp@0.2.0
 ```
 
-Set your client's stdio command to `itholds-mcp` with the absolute path to the copy as its only argument. Call `check` with `{}`. Clients may log or forward complete notes. [Client configuration and tools](packages/mcp)
+Set your client's stdio command to `itholds-mcp` with the absolute path to the copy as its only argument. Call `check` with `{}`. The server is read-only by default. Clients may log or forward complete notes. With MCP 0.2.0, add `--propose` before the path to let an agent draft single-file edits, then approve or reject each one yourself with `itholds-mcp --review` in a separate terminal. [Client configuration, tools and review](packages/mcp)
 
 Remove the scoped tools individually with `npm uninstall --global @itholds/cli` or `npm uninstall --global @itholds/mcp`.
 
@@ -70,11 +70,11 @@ sha256sum -c SHA256SUMS &&
 ```
 
 ```sh
-# mcp-v0.1.0
+# mcp-v0.2.0
 sha256sum -c SHA256SUMS &&
   npm install -g --offline \
     --ignore-scripts \
-    ./itholds-mcp-0.1.0.tgz
+    ./itholds-mcp-0.2.0.tgz
 ```
 
 The [original CLI archive](https://github.com/itholds/itholds/releases/tag/cli-v0.1.0) remains on GitHub for historical reference.

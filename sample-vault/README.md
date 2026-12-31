@@ -4,12 +4,12 @@ You’re painting a sign for the fictional port of Bellshoal. Two timetables dis
 
 ## 1. Check the vault
 
-No account is required. Work in a copy of just this folder so other notes won’t affect the check. Choose one way to follow along.
+No account is required. Work in a copy of just this folder so other notes won’t affect the check. This walkthrough was tested on Linux. macOS and Windows are unverified. Choose one way to follow along.
 
-**From the repository with Bun** (macOS or Linux), run these commands at the repository root. Keep the terminal open so you can reuse `$vault`. The printed path is the folder to edit.
+**From the repository with Bun 1.4.5** — Run these commands at the repository root. Keep the terminal open so you can reuse `$vault`. The printed path is the folder to edit.
 
 ```sh
-bun install --frozen-lockfile
+bun install --frozen-lockfile --ignore-scripts
 vault=$(mktemp -d)
 cp sample-vault/*.md "$vault/"
 echo "$vault"

@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
 import { dirname, join, resolve, sep } from "node:path";
+import { proposals } from "./proposals";
 import { limit, MapError, openVault } from "./vault";
 
 const mime = {
@@ -66,6 +67,7 @@ export function canvas(folder: string, noOpen: boolean) {
     vault.close();
     throw Error("Missing or unsafe canvas bundle. Set ITHOLDS_CANVAS_DIR to a separate trusted build folder.");
   }
+  const review = proposals(vault.canonical, () => vault.get().revision);
   const token = randomBytes(32).toString("hex");
   let host: string;
   const server = createServer({ requestTimeout: 15000, headersTimeout: 10000 }, async (req, res) => {
@@ -79,9 +81,10 @@ export function canvas(folder: string, noOpen: boolean) {
       res.end(JSON.stringify(data));
     }
     const { origin, authorization } = req.headers;
-    if (req.headers.host !== host || ((origin !== undefined || req.method === "PUT") && origin !== "http://" + host))
+    if (req.headers.host !== host || ((origin !== undefined || req.method !== "GET") && origin !== "http://" + host))
       return json(403, { error: "Forbidden." });
-    if (req.url !== "/api/map") {
+    const routes = ["/api/map", "/api/proposals", "/api/proposals/decision"];
+    if (!routes.includes(req.url!)) {
       const asset = files.get(req.url === "/" ? "/index.html" : req.url!);
       if (!asset || req.method !== "GET") return json(404, { error: "Not found." });
       res.writeHead(200, { "Content-Type": asset.type });
@@ -90,8 +93,13 @@ export function canvas(folder: string, noOpen: boolean) {
     }
     if (authorization !== "Bearer " + token) return json(403, { error: "Forbidden." });
     try {
-      if (req.method === "GET") return json(200, vault.get());
-      if (req.method === "PUT") return json(200, vault.put(await body(req)));
+      if (req.url === "/api/map") {
+        if (req.method === "GET") return json(200, vault.get());
+        if (req.method === "PUT") return json(200, vault.put(await body(req)));
+      } else if (req.method === "POST") {
+        const input = await body(req);
+        return json(200, req.url === "/api/proposals" ? review.start(input) : review.decide(input));
+      }
       json(405, { error: "Unsupported method." });
     } catch (error) {
       if (error instanceof MapError) json(error.status, { error: error.message });

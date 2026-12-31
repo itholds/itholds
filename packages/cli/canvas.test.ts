@@ -236,3 +236,70 @@ test("maximum-length targets use short staging names and recover after interrupt
   await start();
   expect((await get()).files).toEqual(initial.files);
 });
+
+function token(dir: string, operation: object) {
+  const { preview } = require("../mcp/proposals") as typeof import("../mcp/proposals");
+  const { notebookReader } = require("../mcp/notebook") as typeof import("../mcp/notebook");
+  return preview(notebookReader(dir)(true), operation).result.token;
+}
+
+test("proposal review is single use, session bound, guarded against stale folders and keeps drafts out", async () => {
+  await start();
+  const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
+    fetch(origin + path, { method: "POST", headers: { authorization, origin, "content-type": "application/json", ...headers },
+      body: JSON.stringify(body) });
+  const premise = { name: "propose_premise", args: { id: "c", title: "C", claim: "C holds.", to: "a" } };
+  const t = token(folder, premise);
+  for (const headers of [{ authorization: "Bearer bad" }, { origin: "http://example.net" }, { "content-type": "text/plain" }] as Record<string, string>[])
+    expect([403, 415]).toContain((await post("/api/proposals", { token: t }, headers)).status);
+  expect((await fetch(origin + "/api/proposals", { method: "POST", headers: { authorization, "content-type": "application/json" },
+    body: JSON.stringify({ token: t }) })).status).toBe(403);
+  expect((await fetch(origin + "/api/proposals", { headers: { authorization } })).status).toBe(405);
+  for (const bad of [{}, { token: 1 }, { token: "a b" }, { token: Buffer.from("{}").toString("base64url") }])
+    expect([400, 422]).toContain((await post("/api/proposals", bad)).status);
+  const outside = join(root, "outside");
+  mkdirSync(outside);
+  writeFileSync(join(outside, "a.md"), source);
+  expect((await post("/api/proposals", { token: token(outside, premise) })).status).toBe(409);
+
+  const open = async () => {
+    const response = await post("/api/proposals", { token: t });
+    expect(response.status).toBe(200);
+    return await response.json() as Record<string, any>;
+  };
+  let review = await open();
+  expect(review).toMatchObject({ file: "c.md", author: "agent", verdicts: [{ id: "c", before: null, after: "Gap" }] });
+  expect(review.diff).toContain("+++ b/c.md");
+  expect(review).not.toHaveProperty("token");
+  const decide = (decision: string, r = review, revision = r.revision) =>
+    post("/api/proposals/decision", { review: r.review, decision, revision });
+  expect((await decide("reject")).status).toBe(200);
+  expect((await decide("accept")).status).toBe(409);
+  expect(readdirSync(folder)).not.toContain("c.md");
+
+  review = await open();
+  const replaced = await open();
+  expect((await decide("accept")).status).toBe(409);
+  expect((await decide("accept", replaced, "0".repeat(64))).status).toBe(409);
+  review = await open();
+  write("a.md", source + "outside edit");
+  expect((await decide("accept")).status).toBe(409);
+  expect(readdirSync(folder)).not.toContain("c.md");
+  write("a.md", source);
+
+  const fresh = token(folder, premise);
+  review = await (await post("/api/proposals", { token: fresh })).json();
+  mkdirSync(join(folder, ".itholds-canvas"));
+  expect((await decide("accept")).status).toBe(409);
+  rmSync(join(folder, ".itholds-canvas"), { recursive: true });
+  review = await (await post("/api/proposals", { token: fresh })).json();
+  const before = (await get()).revision;
+  expect(review.revision).toBe(before);
+  const accepted = await decide("accept");
+  expect(await accepted.json()).toEqual({ decision: "accepted", file: "c.md" });
+  expect(read("c.md")).toContain("itholdsReview: true");
+  expect(read("a.md")).toBe(source);
+  expect((await get()).revision).not.toBe(before);
+  expect((await post("/api/proposals", { token: fresh })).status).toBe(422);
+  expect(readdirSync(folder)).not.toContain(".itholds-write.tmp");
+});

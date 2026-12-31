@@ -122,6 +122,8 @@ itholds-mcp --review "$vault"
 3. Press Enter to reject or type the fresh code shown by the reviewer to apply exactly this change. A rejected token grants no authority. A new review always requires a new confirmation.
 4. Call `check` with `{}` and compare with `after`. Request a fresh proposal after any Markdown change. To return to four tools, replace `--propose` with `--read-only` and restart. Removing the flag enables direct edits.
 
+With an `@itholds/cli` release newer than 0.2.0, or a local build, you can review the same token in the browser instead. Run `itholds canvas <folder>`, choose **Review proposal**, paste the token and accept or reject. See [Review agent proposals](https://github.com/itholds/itholds/tree/main/packages/cli#review-agent-proposals).
+
 **Keep the agent away from your terminal, shell and independent file-write tools.** In `--propose` mode MCP has no approval or apply tool. The reviewer requires a TTY. An agent that controls your OS account could operate a terminal or bypass this workflow entirely.
 
 ### Scope and limits

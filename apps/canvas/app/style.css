@@ -775,3 +775,95 @@ dialog input {
     border-left-color: CanvasText;
   }
 }
+
+/* Proposal review */
+dialog.wide {
+  width: min(94vw, 760px);
+  max-height: 90vh;
+}
+.proposal textarea {
+  display: block;
+  width: 100%;
+  margin: 8px 0 4px;
+  padding: 10px;
+  border-radius: 5px;
+  background: var(--wash);
+  color: var(--ink);
+  font: 12px/1.4 ui-monospace, monospace;
+  word-break: break-all;
+}
+.proposal h3:focus {
+  outline: none;
+}
+.proposal h4 {
+  margin-top: 18px;
+}
+.diff {
+  max-height: 40vh;
+  overflow: auto;
+  margin: 12px 0;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--wash);
+  font: 12px/1.5 ui-monospace, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.diff span {
+  display: block;
+  padding: 0 10px;
+}
+.diff [data-kind="add"] {
+  color: var(--holds);
+  background: color-mix(in srgb, var(--holds) 12%, transparent);
+}
+.diff [data-kind="remove"] {
+  color: var(--conflict);
+  background: color-mix(in srgb, var(--conflict) 12%, transparent);
+}
+.diff [data-kind="meta"] {
+  color: var(--muted);
+}
+.verdicts {
+  margin: 8px 0;
+  padding-left: 18px;
+  list-style: disc;
+}
+.verdicts [data-state="Holds"] {
+  color: var(--holds);
+}
+.verdicts [data-state="Gap"] {
+  color: var(--gap);
+}
+.verdicts [data-state="Conflict"],
+.verdicts [data-state="Doesn't hold"] {
+  color: var(--conflict);
+}
+.totals {
+  margin: 12px 0;
+  border-collapse: collapse;
+}
+.totals th,
+.totals td {
+  padding: 2px 14px 2px 0;
+  text-align: left;
+}
+.totals td {
+  font-variant-numeric: tabular-nums;
+}
+.decision {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  align-items: center;
+}
+.decision button:not(.primary) {
+  margin-top: 12px;
+  padding: 8px 18px;
+  border: 1px solid var(--rule);
+}
+.primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

@@ -35,6 +35,7 @@ import { Graph, Verdict } from "./graph";
 import { Markdown } from "./markdown";
 import { History } from "./history";
 import { arrange } from "./layout";
+import { ProposalReview } from "./review";
 import {
   archive,
   readFiles,
@@ -125,7 +126,12 @@ function Modal({
     ref.current!.showModal();
   }, []);
   return (
-    <dialog aria-label={title} ref={ref} onCancel={close}>
+    <dialog
+      aria-label={title}
+      ref={ref}
+      onCancel={close}
+      className={title === "Review proposal" ? "wide" : undefined}
+    >
       <div className="row">
         <h2>{title}</h2>
         <Tool name="Close" action={close}>
@@ -592,8 +598,9 @@ export function Canvas({ folder }: { folder?: Folder }) {
         </div>
       </header>
       {folder && (
-        <div className="folder-status" role="status">
-          {folder.message}
+        <div className="folder-status">
+          <span role="status">{folder.message}</span>
+          <button onClick={() => show("Review proposal")}>Review proposal</button>
           {folder.paused && (
             <>
               <button onClick={download} disabled={!current}>
@@ -881,6 +888,9 @@ export function Canvas({ folder }: { folder?: Folder }) {
       </div>
       {modal && (
         <Modal title={modal} close={() => show("")}>
+          {modal === "Review proposal" && folder && (
+            <ProposalReview folder={folder} close={() => show("")} />
+          )}
           {modal === "All notes" &&
             board.notes.map((n) => (
               <button

@@ -26,6 +26,44 @@ async function request(
   return result.json();
 }
 
+type Report = {
+  summary: Record<string, number>;
+  claims: { id: string; file: string; state: string }[];
+};
+export type Proposal = {
+  review: string;
+  revision: string;
+  author: string;
+  file: string;
+  diff: string;
+  before: Report;
+  after: Report;
+  verdicts: { id: string; before: string | null; after: string | null }[];
+};
+async function post<T>(token: string, path: string, data: unknown): Promise<T> {
+  let result: Response;
+  try {
+    result = await fetch(path, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(data),
+      cache: "no-store",
+      redirect: "error",
+      credentials: "omit",
+      signal: AbortSignal.timeout(12000),
+    });
+  } catch {
+    throw Error("Cannot reach the CLI. Check it is still running.");
+  }
+  const body = await result.json().catch(() => ({}));
+  if (!result.ok)
+    throw Error(typeof body.error === "string" ? body.error : "Request failed.");
+  return body;
+}
+
 export class Folder {
   private draftKey: string;
   private layoutKey: string;
@@ -59,6 +97,35 @@ export class Folder {
         ? "Recovered unsaved work. Retry to save or export a copy."
         : "Recovered unsaved work. Disk changed. Export your draft before loading disk.";
     }
+  }
+  // Accepting requires a clean board so a proposal never overwrites a draft.
+  get clean() {
+    return !this.dirty && !this.paused && !this.busy;
+  }
+  async propose(token: string) {
+    if (this.clean) await this.sync();
+    return post<Proposal>(this.token, "/api/proposals", { token: token.trim() });
+  }
+  async decide(proposal: Proposal, accept: boolean) {
+    if (accept && !this.clean)
+      throw Error("Save or export your unsaved edits before accepting.");
+    if (accept && proposal.revision !== this.disk.revision)
+      throw Error("Folder changed during review. Preview the proposal again.");
+    const result = await post<{ decision: string }>(
+      this.token,
+      "/api/proposals/decision",
+      {
+        review: proposal.review,
+        decision: accept ? "accept" : "reject",
+        revision: this.disk.revision,
+      },
+    );
+    if (accept) {
+      await this.sync();
+      this.status = "Accepted proposal for " + proposal.file + ".";
+    } else this.status = "Rejected proposal. Nothing changed.";
+    this.listener();
+    return result;
   }
   static async open(token: string) {
     return new Folder(token, await request(token));

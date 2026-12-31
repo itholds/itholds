@@ -28,6 +28,7 @@ import {
   Plus,
   Link2,
   Network,
+  Search,
 } from "lucide-react";
 import { Brand } from "./brand";
 import { ThemeButton } from "./theme";
@@ -36,6 +37,7 @@ import { Markdown } from "./markdown";
 import { History } from "./history";
 import { arrange } from "./layout";
 import { ProposalReview } from "./review";
+import { Palette, type Command } from "./palette";
 import {
   archive,
   readFiles,
@@ -130,7 +132,13 @@ function Modal({
       aria-label={title}
       ref={ref}
       onCancel={close}
-      className={title === "Review proposal" ? "wide" : undefined}
+      className={
+        title === "Review proposal"
+          ? "wide"
+          : title === "Commands"
+            ? "commands"
+            : undefined
+      }
     >
       <div className="row">
         <h2>{title}</h2>
@@ -162,6 +170,8 @@ export function Canvas({ folder }: { folder?: Folder }) {
   const [notice, announce] = useState("");
   const [home, goHome] = useState(0);
   const [mode, setMode] = useState<"Write" | "Preview">("Write");
+  // Focus returns here when the command palette closes without moving it.
+  const back = useRef<Element | null>(null);
   const page = useRef<HTMLElement>(null);
   const scrolls = useRef<Record<string, number>>({});
   const focusPage = useRef(false);
@@ -263,7 +273,7 @@ export function Canvas({ folder }: { folder?: Folder }) {
     if (narrow()) setView("Page");
     else if (view === "Canvas") setView("Both");
   }
-  function add(point?: Point) {
+  function add(point?: Point, claim?: string) {
     let i = 1,
       id = "";
     const taken = new Set(
@@ -290,15 +300,135 @@ export function Canvas({ folder }: { folder?: Folder }) {
     commit(
       {
         ...board,
-        notes: [...board.notes, note(id, "New statement")],
+        notes: [...board.notes, note(id, claim ?? "New statement")],
         positions: { ...board.positions, [id]: p },
       },
       !folder && { note: id },
     );
     open(id);
-    requestAnimationFrame(() =>
-      document.querySelector<HTMLTextAreaElement>("#statement")?.select(),
+    requestAnimationFrame(() => {
+      const field = document.querySelector<HTMLTextAreaElement>("#statement");
+      if (!claim) field?.select();
+      else field?.focus();
+    });
+  }
+  function openPalette() {
+    if (modal) return;
+    back.current = document.activeElement;
+    show("Commands");
+  }
+  function refocus() {
+    requestAnimationFrame(() => {
+      const el = back.current;
+      if (document.activeElement === document.body && el?.isConnected)
+        (el as HTMLElement).focus?.();
+    });
+  }
+  function closePalette() {
+    show("");
+    refocus();
+  }
+  // Commands run through the same paths as their buttons, so drafts, undo
+  // and folder checks behave the same. Proposals can only be opened for
+  // review here, never accepted.
+  function palette(action: () => void) {
+    show("");
+    action();
+    refocus();
+  }
+  function commands(): Command[] {
+    const dark = document.documentElement.dataset.theme === "dark";
+    const views = (["Page", "Both", "Canvas"] as const).filter(
+      (v) =>
+        v !== view &&
+        (current || v === "Canvas") &&
+        !(narrow() && v === "Both"),
     );
+    const list: (Command | false | undefined)[] = [
+      {
+        id: "add",
+        label: "Add atom",
+        hint: "New statement",
+        keys: "A",
+        run: () => add(),
+      },
+      board.notes.length > 1 && {
+        id: "connect",
+        label: "Connect notes",
+        hint: current && "From " + c.id,
+        run: () => show("Connect notes"),
+      },
+      {
+        id: "all",
+        label: "All notes",
+        hint: "List",
+        run: () => show("All notes"),
+      },
+      board.notes.length > 1 && {
+        id: "arrange",
+        label: "Arrange notes",
+        hint: "Layout",
+        run: tidy,
+      },
+      history.past.length > 0 && {
+        id: "undo",
+        label: "Undo",
+        keys: mac ? "⌘Z" : "Ctrl+Z",
+        run: () => undo(),
+      },
+      history.future.length > 0 && {
+        id: "redo",
+        label: "Redo",
+        keys: mac ? "⇧⌘Z" : "Ctrl+Shift+Z",
+        run: () => undo(true),
+      },
+      ...views.map((v) => ({
+        id: "view:" + v,
+        label:
+          v === "Both" ? "Show page and canvas" : "Show " + v.toLowerCase(),
+        hint: "View",
+        run: () => setView(v),
+      })),
+      current && {
+        id: "mode",
+        label: mode === "Write" ? "Preview note body" : "Write note body",
+        hint: c.id,
+        run: () => {
+          setMode(mode === "Write" ? "Preview" : "Write");
+          if (view === "Canvas") setView(narrow() ? "Page" : "Both");
+        },
+      },
+      current && {
+        id: "premise",
+        label: c.itholdsAccepted
+          ? "Clear starting point"
+          : "Mark as starting point",
+        hint: c.id,
+        run: () => update(current, { itholdsAccepted: !c.itholdsAccepted }),
+      },
+      {
+        id: "theme",
+        label: dark ? "Use light theme" : "Use dark theme",
+        hint: "Theme",
+        run: () => document.getElementById("theme")?.click(),
+      },
+      current && { id: "export", label: "Export Markdown ZIP", run: download },
+      folder && {
+        id: "review",
+        label: "Review proposal",
+        hint: "MCP",
+        run: () => show("Review proposal"),
+      },
+      !folder && { id: "new", label: "New map", run: () => show("New map") },
+      !folder && {
+        id: "import",
+        label: "Import Markdown",
+        run: () => input.current!.click(),
+      },
+    ];
+    return list
+      .filter((x): x is Command => !!x)
+      .map((x) => ({ ...x, run: () => palette(x.run) }));
   }
   // Automatic layout only moves notes when asked and is one undo step.
   function tidy() {
@@ -468,6 +598,14 @@ export function Canvas({ folder }: { folder?: Folder }) {
     function shortcut(e: KeyboardEvent) {
       const key = e.key.toLowerCase();
       const command = (e.metaKey || e.ctrlKey) && !e.altKey;
+      if (command && key === "k" && !e.shiftKey) {
+        if (e.isComposing || t.composing || !ready) return;
+        if (modal && modal !== "Commands") return;
+        e.preventDefault();
+        if (modal) closePalette();
+        else openPalette();
+        return;
+      }
       if (command && (key === "z" || (key === "y" && e.ctrlKey))) {
         if (e.isComposing || t.composing || !ours(e.target)) return;
         e.preventDefault();
@@ -575,6 +713,13 @@ export function Canvas({ folder }: { folder?: Folder }) {
         </div>
         <div className="actions">
           <Tool
+            name="Commands"
+            keys={mac ? ["⌘K", "Meta+K"] : ["Ctrl+K", "Control+K"]}
+            action={openPalette}
+          >
+            <Search />
+          </Tool>
+          <Tool
             name="Undo"
             keys={mac ? ["⌘Z", "Meta+Z"] : ["Ctrl+Z", "Control+Z"]}
             disabled={!history.past.length}
@@ -600,7 +745,9 @@ export function Canvas({ folder }: { folder?: Folder }) {
       {folder && (
         <div className="folder-status">
           <span role="status">{folder.message}</span>
-          <button onClick={() => show("Review proposal")}>Review proposal</button>
+          <button onClick={() => show("Review proposal")}>
+            Review proposal
+          </button>
           {folder.paused && (
             <>
               <button onClick={download} disabled={!current}>
@@ -660,7 +807,12 @@ export function Canvas({ folder }: { folder?: Folder }) {
             <Tool name="Pan" pressed={pan} action={() => setPan(true)}>
               <Hand />
             </Tool>
-            <Tool name="Add atom" className="split" action={() => add()}>
+            <Tool
+              name="Add atom"
+              className="split"
+              keys={["A", "A"]}
+              action={() => add()}
+            >
               <SquarePlus />
             </Tool>
             <Tool
@@ -887,7 +1039,18 @@ export function Canvas({ folder }: { folder?: Folder }) {
         )}
       </div>
       {modal && (
-        <Modal title={modal} close={() => show("")}>
+        <Modal
+          title={modal}
+          close={modal === "Commands" ? closePalette : () => show("")}
+        >
+          {modal === "Commands" && (
+            <Palette
+              notes={board.notes}
+              commands={commands()}
+              go={(id) => palette(() => open(id, true))}
+              create={(claim) => palette(() => add(undefined, claim))}
+            />
+          )}
           {modal === "Review proposal" && folder && (
             <ProposalReview folder={folder} close={() => show("")} />
           )}

@@ -374,6 +374,122 @@ try {
   expect(await theme()).toBe("dark");
   await shot("arranged-dark");
   if (light) await page.locator("#theme").click();
+  // The command palette searches notes and runs actions from the keyboard.
+  const commandsButton = page.getByLabel("Commands", { exact: true });
+  const dialog = page.getByRole("dialog", { name: "Commands" });
+  const combo = page.getByRole("combobox", {
+    name: "Search notes and commands",
+  });
+  const chosen = () =>
+    combo.evaluate((el) =>
+      document
+        .getElementById(el.getAttribute("aria-activedescendant"))
+        ?.getAttribute("aria-selected"),
+    );
+  const selected = page.locator('[role="option"][aria-selected="true"]');
+  const ask = async (query) => {
+    await press("Control+k");
+    await expect(combo).toBeFocused();
+    await page.keyboard.type(query);
+  };
+  await expect(commandsButton).toHaveAttribute(
+    "aria-keyshortcuts",
+    "Control+K",
+  );
+  await expect(commandsButton).toHaveAttribute("title", "Commands (Ctrl+K)");
+  await atom("sign").focus();
+  await press("Control+k");
+  await expect(dialog).toBeVisible();
+  await expect(combo).toBeFocused();
+  await expect(combo).toHaveAttribute("aria-expanded", "true");
+  const listId = await combo.getAttribute("aria-controls");
+  await expect(page.locator("#" + listId)).toHaveAttribute("role", "listbox");
+  await page.keyboard.type("notice");
+  await expect(selected).toContainText("The noon ferry leaves from West Pier.");
+  await expect(selected).toContainText("notice");
+  expect(await chosen()).toBe("true");
+  await press("ArrowDown");
+  await expect(selected).not.toContainText("West Pier");
+  await press("ArrowUp");
+  await shot(
+    "palette-desktop-" +
+      (await page.locator("html").getAttribute("data-theme")),
+  );
+  await press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(statement).toHaveValue("The noon ferry leaves from West Pier.");
+  await expect(page.locator("#page-title")).toBeFocused();
+  // Opening and closing keeps an unsaved draft, its focus and its undo step.
+  const draftField = page.getByLabel("Note body");
+  const drafted = await draftField.inputValue();
+  await end(draftField);
+  await page.keyboard.type(" Draft");
+  await press("Control+k");
+  await expect(dialog).toBeVisible();
+  await press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(draftField).toBeFocused();
+  await expect(draftField).toHaveValue(drafted + " Draft");
+  await press("Control+z");
+  await expect(draftField).toHaveValue(drafted);
+  // Enter while an input method composes does nothing.
+  await commandsButton.click();
+  await expect(combo).toBeFocused();
+  await page.keyboard.type("theme");
+  const html = page.locator("html");
+  const initial = await html.getAttribute("data-theme");
+  const flipped = initial === "dark" ? "light" : "dark";
+  await combo.evaluate((el) =>
+    el.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        isComposing: true,
+        bubbles: true,
+      }),
+    ),
+  );
+  await expect(dialog).toBeVisible();
+  await expect(html).toHaveAttribute("data-theme", initial);
+  await press("Enter");
+  await expect(html).toHaveAttribute("data-theme", flipped);
+  await ask(initial + " theme");
+  await shot("palette-desktop-" + flipped);
+  await press("Enter");
+  await expect(html).toHaveAttribute("data-theme", initial);
+  // Undo is a command too, and it matches the toolbar state.
+  const premise = page.getByLabel("Starting point");
+  const accepted = await premise.isChecked();
+  await premise.click();
+  await expect(premise).toBeChecked({ checked: !accepted });
+  await ask("undo");
+  await expect(selected).toContainText("Ctrl+Z");
+  await press("Enter");
+  await expect(premise).toBeChecked({ checked: accepted });
+  // Commands that open dialogs hand over focus, and the palette never opens
+  // on top of another dialog.
+  await ask("connect");
+  await press("Enter");
+  const connect = page.getByRole("dialog", { name: "Connect notes" });
+  await expect(connect).toBeVisible();
+  await press("Control+k");
+  await expect(dialog).toBeHidden();
+  await expect(connect).toBeVisible();
+  await press("Escape");
+  await ask("review proposal");
+  await press("Enter");
+  const review = page.getByRole("dialog", { name: "Review proposal" });
+  await expect(review).toBeVisible();
+  await expect(review.getByLabel("Proposal token")).toBeVisible();
+  await press("Control+k");
+  await expect(dialog).toBeHidden();
+  await press("Escape");
+  await expect(review).toBeHidden();
+  await ask("zzzz no match");
+  await expect(page.getByRole("option")).toHaveText([
+    /Create claim “zzzz no match”/,
+  ]);
+  await press("Escape");
+  await saved();
   // The entire board must remain recoverable when a different note conflicts.
   const longNames = ["x".repeat(178), "y".repeat(252), "界".repeat(84)];
   for (const [i, name] of longNames.entries())
@@ -454,6 +570,33 @@ try {
   await expect(atom("notice")).toHaveAttribute("aria-pressed", "true");
   const arrangeBox = await arrangeButton.boundingBox();
   expect(arrangeBox.width >= 44 && arrangeBox.height >= 44).toBe(true);
+  // Create a claim from the palette on mobile in the dark theme.
+  const commandsBox = await commandsButton.boundingBox();
+  expect(commandsBox.width >= 44 && commandsBox.height >= 44).toBe(true);
+  await commandsButton.click();
+  await expect(combo).toBeFocused();
+  await page.keyboard.type("Tide tables print weekly");
+  await expect(selected).toHaveText(/Create claim “Tide tables print weekly”/);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await shot("palette-mobile-dark");
+  await press("Escape");
+  await expect(dialog).toBeHidden();
+  await shot("header-mobile-dark");
+  await commandsButton.click();
+  await expect(combo).toBeFocused();
+  await page.keyboard.type("Tide tables print weekly");
+  await press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByLabel("Statement", { exact: true })).toHaveValue(
+    "Tide tables print weekly",
+  );
+  await expect(page.getByLabel("Statement", { exact: true })).toBeFocused();
+  await saved();
+  expect(read("A02")).toContain("Tide tables print weekly");
   expect(read("outside")).toBe("ordinary Markdown");
   expect(read("sign")).toBe(disk);
   expect(external).toEqual([]);
@@ -462,7 +605,7 @@ try {
     await page.evaluate(() => localStorage.getItem("itholds.canvas.v1")),
   ).toBeNull();
   console.log(
-    "Passed paired folder launch, keyboard, layout, note pages, link following, view switching, grouped undo and redo, stale undo, automatic layout, CLI, reload, external edits, conflict recovery, mobile and local requests.",
+    "Passed paired folder launch, keyboard, layout, note pages, link following, view switching, grouped undo and redo, stale undo, automatic layout, command palette, CLI, reload, external edits, conflict recovery, mobile and local requests.",
   );
 } finally {
   await browser.close();

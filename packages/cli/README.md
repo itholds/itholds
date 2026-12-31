@@ -6,9 +6,9 @@ Check a folder of linked Markdown notes. Preview what changes if you remove a cl
 
 ## Install
 
-Use Node 20+ with npm. Linux is tested. The package name is changing to `@itholds/cli`. The command stays `itholds`.
+Use Node 20+ with npm. Linux is tested. The npm package is `@itholds/cli`. Run it with `itholds`.
 
-**Upgrading from `itholds@0.1.0`?** Remove it first with `npm uninstall --global itholds` once the scoped release is available. Installing both can cause `EEXIST`. Check `command -v itholds` and `npm prefix --global` for another installation before retrying. Avoid forced overwrites.
+**Upgrading from `itholds@0.1.0`?** Run `npm uninstall --global itholds` first. Both packages install the same command. If npm reports `EEXIST`, check `command -v itholds` and `npm prefix --global` for another installation. Avoid forced overwrites.
 
 ```sh
 npm install -g --ignore-scripts \
@@ -16,7 +16,7 @@ npm install -g --ignore-scripts \
 itholds --version
 ```
 
-Expect `0.1.1`. If the scoped version is unavailable, see the [offline and source instructions](https://github.com/itholds/itholds#install-a-release).
+Expect `0.1.1`. If npm cannot find the package, use the [offline installation](https://github.com/itholds/itholds#offline-installation).
 
 ## Try the ferry example
 

@@ -20,15 +20,17 @@ Use Node 20+ and npm for the command line or MCP. Linux is tested. macOS and Win
 
 ### Command line
 
-The CLI is moving from `itholds` to `@itholds/cli`. The executable stays `itholds`. Use the scoped command below once [GitHub releases](https://github.com/itholds/itholds/releases) lists `cli-v0.1.1` and npm has the matching version. Until then, the [original CLI](https://github.com/itholds/itholds/releases/tag/cli-v0.1.0) remains available as `npm install --global --ignore-scripts itholds@0.1.0`.
+The npm package is `@itholds/cli`. Run it with `itholds`.
 
-If upgrading, run `npm uninstall --global itholds` first. Both packages install the same command. If npm reports `EEXIST`, check `command -v itholds` and `npm prefix --global` before proceeding. Avoid forcing an overwrite.
+**Upgrading from `itholds@0.1.0`?** Run `npm uninstall --global itholds` first. Both packages install the same command. If npm reports `EEXIST`, check `command -v itholds` and `npm prefix --global` for another installation. Avoid forced overwrites.
 
 ```sh
 npm install -g --ignore-scripts \
   @itholds/cli@0.1.1
 itholds --version
 ```
+
+Expect `0.1.1`. If npm cannot find the package, use the [offline installation](#offline-installation).
 
 In a copy of the [sample vault](sample-vault), run `itholds check .` to see the conflicts, then `itholds impact . draft` to preview removing the draft. [CLI options and examples](packages/cli)
 
@@ -49,7 +51,7 @@ Remove the scoped tools individually with `npm uninstall --global @itholds/cli` 
 
 ### Offline installation
 
-Download the archive and SHA256SUMS from the same [GitHub release](https://github.com/itholds/itholds/releases) into a separate empty directory for each tool. For the scoped CLI, use the same migration steps above. From the download directory run the matching command.
+Download the archive and SHA256SUMS from the same [GitHub release](https://github.com/itholds/itholds/releases) into a separate empty directory for each tool. For [CLI 0.1.1](https://github.com/itholds/itholds/releases/tag/cli-v0.1.1), follow the same migration steps above. From the download directory run the matching command.
 
 ```sh
 # cli-v0.1.1 or a local build
@@ -67,7 +69,7 @@ sha256sum -c SHA256SUMS &&
     ./itholds-mcp-0.1.0.tgz
 ```
 
-For the historical unscoped release `cli-v0.1.0`, use `./itholds-0.1.0.tgz` in the first command with that release’s checksums. Install only one CLI at a time.
+For the historical unscoped release [`cli-v0.1.0`](https://github.com/itholds/itholds/releases/tag/cli-v0.1.0), use `./itholds-0.1.0.tgz` in the first command with that release’s checksums. Install only one CLI at a time.
 
 ## Local build
 

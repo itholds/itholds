@@ -59,7 +59,9 @@ try {
     if (r.method() === "PUT") puts.push(r.postDataJSON().files.map((f) => f.name));
   });
   page.on("pageerror", (e) => errors.push(e.name));
-  await page.goto(launch);
+  await page.goto(launch).catch(() => {
+    throw Error("Unable to load the CLI distribution");
+  });
   const status = page.getByRole("status");
   await expect(status).toContainText("Saved");
   const atom = (id) => page.locator('[data-id="' + id + '"]');

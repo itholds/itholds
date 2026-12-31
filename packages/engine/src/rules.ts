@@ -153,3 +153,53 @@ export function removeClaim(graph: Graph, id: string, accepted?: readonly string
   const restored = check(GraphSchema.parse([...remaining, removed]), accepted);
   return { before, after, changes, restored };
 }
+
+export type Dependency = { id: string; depth: number; joint: boolean };
+export type DependencyEdge = { from: string; to: string; premises: string[] };
+
+// Follow the same support rules the checker uses. Upstream claims can supply
+// support to `id`, downstream claims can receive support from it. Partial,
+// descriptive and contradiction links never carry support, so they are left
+// out. A claim in a support cycle with `id` appears on both sides.
+export function dependencies(graph: Graph, id: string) {
+  const { nodes, cycles } = compile(graph);
+  if (!nodes.has(id)) throw Error("Unknown claim " + id);
+  function walk(up: boolean) {
+    const found = new Map<string, Dependency>([[id, { id, depth: 0, joint: false }]]);
+    const edges: DependencyEdge[] = [];
+    let frontier = [id];
+    for (let depth = 1; frontier.length; depth++) {
+      const next: string[] = [];
+      for (const at of frontier) {
+        const node = nodes.get(at)!;
+        for (const rule of up ? node.rules : node.uses) {
+          const joint = rule.premises.length > 1;
+          const reached = up ? rule.premises.filter(p => nodes.has(p)) : [rule.target];
+          for (const other of reached) {
+            const from = up ? other : at, to = up ? at : rule.target;
+            edges.push({ from, to, premises: rule.premises });
+            const seen = found.get(other);
+            if (seen) {
+              if (seen.depth === depth) seen.joint ||= joint;
+              continue;
+            }
+            found.set(other, { id: other, depth, joint });
+            next.push(other);
+          }
+        }
+      }
+      frontier = next.sort(compare);
+    }
+    found.delete(id);
+    const unique = new Map(edges.map(e => [e.from + ">" + e.to + ">" + e.premises.join(","), e]));
+    return {
+      claims: [...found.values()].sort((a, b) => a.depth - b.depth || compare(a.id, b.id)),
+      edges: [...unique.values()].sort((a, b) => compare(a.from, b.from) || compare(a.to, b.to) ||
+        compare(a.premises.join(","), b.premises.join(","))),
+    };
+  }
+  const upstream = walk(true), downstream = walk(false);
+  const cycle = cycles.find(group => group.includes(id)) ?? [];
+  return { id, upstream: upstream.claims, downstream: downstream.claims,
+    edges: { upstream: upstream.edges, downstream: downstream.edges }, cycle };
+}

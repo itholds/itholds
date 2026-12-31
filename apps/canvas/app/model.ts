@@ -4,7 +4,12 @@ import {
   type Claim,
   type Link,
 } from "itholds-engine/graph";
-import { check, type Finding } from "itholds-engine/rules";
+import {
+  check,
+  dependencies,
+  removeClaim,
+  type Finding,
+} from "itholds-engine/rules";
 import { parseNote } from "itholds-engine/note";
 import { z } from "zod";
 import { stringify } from "yaml";
@@ -22,6 +27,28 @@ export type Board = {
 export function evaluate(notes: Note[]) {
   return check(GraphSchema.parse(notes.map((n) => n.claim)));
 }
+export type Role = "source" | "upstream" | "downstream" | "cycle";
+export type Change = { id: string; from: string; to: string };
+// Dependencies and withdrawal use the engine directly, so the canvas agrees
+// with `itholds impact`. Nothing here changes the notes.
+export function explore(notes: Note[], id: string, withdraw: boolean) {
+  const graph = GraphSchema.parse(notes.map((n) => n.claim));
+  const found = dependencies(graph, id);
+  const roles: Record<string, Role> = { [id]: "source" };
+  const down = new Set(found.downstream.map((d) => d.id));
+  for (const d of found.upstream)
+    roles[d.id] = down.has(d.id) ? "cycle" : "upstream";
+  for (const d of found.downstream) roles[d.id] ??= "downstream";
+  const wires: Record<string, "upstream" | "downstream"> = {};
+  for (const e of found.edges.downstream)
+    wires[e.from + ">" + e.to] = "downstream";
+  for (const e of found.edges.upstream) wires[e.from + ">" + e.to] = "upstream";
+  const changes: Change[] | undefined = withdraw
+    ? removeClaim(graph, id).changes
+    : undefined;
+  return { ...found, roles, wires, changes };
+}
+export type Exploration = ReturnType<typeof explore>;
 export function explain(f: Finding) {
   switch (f.reason) {
     case "accepted":

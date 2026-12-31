@@ -78,6 +78,16 @@ equal standing are Itholds design choices. Extra arguments confer no priority.
   claim empties it. Incoming references remain.
   `changes` lists surviving IDs whose state changed. Compare full reports
   for changed reasons or diagnostics. Unknown removal IDs are errors.
+- `dependencies(graph, id)` lists `upstream` claims that can supply support
+  to `id` and `downstream` claims that can receive support from it. It
+  follows the same full and joint support rules, never partial,
+  descriptive or contradiction links. Each entry has its shortest `depth`
+  and whether a joint group reaches it at that depth. Every member of a
+  joint group counts upstream, including members that do not hold.
+  Missing premises are left out. Claims in a support cycle with `id`
+  appear on both sides, and `cycle` names that cycle from `cycles`.
+  `edges` lists the traversed rules. This is structural and ignores
+  starting points. Use `removeClaim` for verdict changes.
 
 [JSON cases](test/rules.json) use ID lists, links as source/type/target
 tuples with an optional label, and joint groups keyed by conclusion.

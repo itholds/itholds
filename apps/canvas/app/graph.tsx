@@ -15,7 +15,9 @@ import {
   type Finding,
   type Point,
   type Edge,
+  type Exploration,
 } from "./model";
+import { roleNames } from "./trace";
 import { phases } from "./phases";
 
 export function Verdict({
@@ -53,7 +55,17 @@ export function Verdict({
   );
 }
 
-function Arrow({ a, b, edge }: { a?: Point; b?: Point; edge: Edge }) {
+function Arrow({
+  a,
+  b,
+  edge,
+  trace,
+}: {
+  a?: Point;
+  b?: Point;
+  edge: Edge;
+  trace?: string;
+}) {
   if (!a || !b || a === b) return null;
   const dx = b.x - a.x,
     dy = b.y - a.y,
@@ -75,6 +87,7 @@ function Arrow({ a, b, edge }: { a?: Point; b?: Point; edge: Edge }) {
   const partial = edge.type === "partly_supports";
   return (
     <g
+      data-trace={trace}
       style={{
         color:
           edge.type === "contradicts"
@@ -109,6 +122,7 @@ type Props = {
   pan: boolean;
   // Changing this scrolls the canvas back to its start.
   home?: number;
+  found?: Exploration;
 };
 export function Graph({
   board,
@@ -119,7 +133,9 @@ export function Graph({
   add,
   pan,
   home,
+  found,
 }: Props) {
+  const changed = new Map(found?.changes?.map((c) => [c.id, c]));
   const frame = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
   const [drag, setDrag] = useState<{ id: string; position: Point }>();
@@ -273,7 +289,11 @@ export function Graph({
                 <span className="hand">same Moon, different view</span>
               </>
             )}
-            <svg className="wires" aria-hidden>
+            <svg
+              className="wires"
+              aria-hidden
+              data-tracing={found ? "" : undefined}
+            >
               {edges(board.notes).map((edge, i) => (
                 <Arrow
                   key={i}
@@ -288,13 +308,24 @@ export function Graph({
                       : undefined
                   }
                   edge={edge}
+                  trace={
+                    found &&
+                    (edge.type === "supports" || edge.joint
+                      ? found.wires[edge.from + ">" + edge.to]
+                      : undefined)
+                  }
                 />
               ))}
             </svg>
-            {board.notes.map(({ claim: c }) => (
+            {board.notes.map(({ claim: c }) => {
+              const role = found?.roles[c.id];
+              const change = changed.get(c.id);
+              return (
               <button
                 key={c.id}
                 data-id={c.id}
+                data-trace={found ? (role ?? "none") : undefined}
+                data-change={change ? "" : undefined}
                 className="atom"
                 style={{ left: positions[c.id].x, top: positions[c.id].y }}
                 aria-pressed={active === c.id}
@@ -330,8 +361,19 @@ export function Graph({
                   <Verdict short finding={findings[c.id]} />
                 </span>
                 <strong>{c.claim}</strong>
+                {(role || change) && (
+                  <span className="trace-tag">
+                    {role &&
+                      (role === "source" && found?.changes
+                        ? "Withdrawn in preview"
+                        : roleNames[role])}
+                    {role && change && " · "}
+                    {change && change.from + " → " + change.to}
+                  </span>
+                )}
               </button>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>

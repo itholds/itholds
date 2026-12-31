@@ -32,6 +32,7 @@ import { Brand } from "./brand";
 import { ThemeButton } from "./theme";
 import { Graph, Verdict } from "./graph";
 import { Markdown } from "./markdown";
+import { History } from "./history";
 import {
   archive,
   readFiles,
@@ -83,17 +84,20 @@ function Tool({
   children,
   pressed,
   disabled,
+  keys,
 }: {
   name: string;
   action: () => void;
   children: ReactNode;
   pressed?: boolean;
   disabled?: boolean;
+  keys?: [label: string, aria: string];
 }) {
   return (
     <button
-      title={name}
+      title={keys ? name + " (" + keys[0] + ")" : name}
       aria-label={name}
+      aria-keyshortcuts={keys?.[1]}
       aria-pressed={pressed}
       onClick={action}
       disabled={disabled}
@@ -150,8 +154,9 @@ export function Canvas({ folder }: { folder?: Folder }) {
   const focusPage = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const saved = useRef<string | null>(null);
-  const past = useRef<Board[]>([]);
-  const future = useRef<Board[]>([]);
+  const history = useRef(new History<Board>()).current;
+  // The latest input event decides how the next text change is grouped.
+  const typing = useRef({ kind: "insert", alone: false, composing: false });
   const current =
     board.notes.find((n) => n.claim.id === active) ?? board.notes[0];
   const c = current?.claim;
@@ -171,8 +176,7 @@ export function Canvas({ folder }: { folder?: Folder }) {
       return folder.watch((fresh) => {
         if (fresh) {
           setBoard(fresh);
-          past.current = [];
-          future.current = [];
+          history.clear();
           show("");
           setBlank(false);
           if (!fresh.notes.length) setView("Canvas");
@@ -203,10 +207,14 @@ export function Canvas({ folder }: { folder?: Folder }) {
     window.addEventListener("storage", stale);
     return () => window.removeEventListener("storage", stale);
   }, []);
-  function commit(next: Board, history = true) {
-    if (history) {
-      past.current = [...past.current.slice(-39), board];
-      future.current = [];
+  type Step = { group?: string; note?: string };
+  function commit(next: Board, step: Step | false = {}) {
+    if (step) {
+      const t = typing.current;
+      const group = t.alone ? undefined : step.group;
+      history.record(board, step.note, group, Date.now(), t.composing);
+      if (t.alone) history.seal();
+      t.alone = false;
     }
     setBoard(next);
     if (folder) {
@@ -224,14 +232,17 @@ export function Canvas({ folder }: { folder?: Folder }) {
     }
   }
   function undo(redo = false) {
-    const target = (redo ? future : past).current.pop();
-    if (target) {
-      (redo ? past : future).current.push(board);
-      commit(target, false);
-      if (!target.notes.length) setView("Canvas");
-    }
+    const entry = redo ? history.redo(board) : history.undo(board);
+    if (!entry) return;
+    const target = entry.state;
+    commit(target, false);
+    setBlank(false);
+    if (!target.notes.length) setView("Canvas");
+    else if (entry.note && target.notes.some((n) => n.claim.id === entry.note))
+      select(entry.note);
   }
   function open(id: string, focus = false) {
+    history.seal();
     focusPage.current = focus;
     select(id);
     setPan(false);
@@ -261,30 +272,39 @@ export function Canvas({ folder }: { folder?: Folder }) {
       )
     )
       p = position(++j);
-    if (folder) {
-      past.current = [];
-      future.current = [];
-    }
+    // A folder cannot delete files, so undo must never cross an added note.
+    if (folder) history.clear();
     commit(
       {
         ...board,
         notes: [...board.notes, note(id, "New statement")],
         positions: { ...board.positions, [id]: p },
       },
-      !folder,
+      !folder && { note: id },
     );
     open(id);
     requestAnimationFrame(() =>
       document.querySelector<HTMLTextAreaElement>("#statement")?.select(),
     );
   }
-  function update(n: Note, patch: Partial<Note["claim"]>, body = n.body) {
-    commit({
-      ...board,
-      notes: board.notes.map((item) =>
-        item === n ? { ...n, body, claim: { ...n.claim, ...patch } } : item,
-      ),
-    });
+  function update(
+    n: Note,
+    patch: Partial<Note["claim"]>,
+    body = n.body,
+    field?: string,
+  ) {
+    commit(
+      {
+        ...board,
+        notes: board.notes.map((item) =>
+          item === n ? { ...n, body, claim: { ...n.claim, ...patch } } : item,
+        ),
+      },
+      {
+        note: n.claim.id,
+        group: field && [field, n.claim.id, typing.current.kind].join(":"),
+      },
+    );
   }
   function unlink(e: Edge) {
     const owner = board.notes.find(
@@ -408,26 +428,72 @@ export function Canvas({ folder }: { folder?: Folder }) {
       el.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
     }
   }, [c?.id, view]);
+  // Undo and redo cover the map, including its text fields, so typed edits
+  // and native undo commands share one grouped history. IME composition and
+  // dialog fields keep their native behaviour.
   useEffect(() => {
+    const t = typing.current;
+    const ours = (target: EventTarget | null) =>
+      ready && !modal && !(target as HTMLElement).closest?.("dialog");
     function shortcut(e: KeyboardEvent) {
+      const key = e.key.toLowerCase();
+      const command = (e.metaKey || e.ctrlKey) && !e.altKey;
+      if (command && (key === "z" || (key === "y" && e.ctrlKey))) {
+        if (e.isComposing || t.composing || !ours(e.target)) return;
+        e.preventDefault();
+        undo(key === "y" || e.shiftKey);
+        return;
+      }
       if (
         !ready ||
         modal ||
         (e.target as HTMLElement).closest("textarea,input,select,dialog")
       )
         return;
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
-        e.preventDefault();
-        undo(e.shiftKey);
-      }
-      if (!e.ctrlKey && !e.metaKey && e.key === "a") {
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key === "a") {
         e.preventDefault();
         add();
       }
     }
+    function input(e: InputEvent) {
+      const type = e.inputType;
+      if (type === "historyUndo" || type === "historyRedo") {
+        if (!ours(e.target)) return;
+        e.preventDefault();
+        undo(type === "historyRedo");
+        return;
+      }
+      t.kind = type.startsWith("delete") ? "delete" : "insert";
+      t.alone =
+        /^(insertFromPaste|insertFromDrop|insertFromYank|insertReplacementText|insertTranspose|deleteByCut|deleteByDrag)/.test(
+          type,
+        );
+      if (type === "insertLineBreak" || type === "insertParagraph")
+        history.seal();
+    }
+    const seal = () => {
+      t.alone = false;
+      history.seal();
+    };
+    const compose = (e: CompositionEvent) => {
+      t.composing = e.type === "compositionstart";
+    };
     document.addEventListener("keydown", shortcut);
-    return () => document.removeEventListener("keydown", shortcut);
+    document.addEventListener("beforeinput", input, true);
+    document.addEventListener("compositionstart", compose, true);
+    document.addEventListener("compositionend", compose, true);
+    document.addEventListener("focusin", seal);
+    document.addEventListener("focusout", seal);
+    return () => {
+      document.removeEventListener("keydown", shortcut);
+      document.removeEventListener("beforeinput", input, true);
+      document.removeEventListener("compositionstart", compose, true);
+      document.removeEventListener("compositionend", compose, true);
+      document.removeEventListener("focusin", seal);
+      document.removeEventListener("focusout", seal);
+    };
   });
+  const mac = /Mac|iP(hone|ad|od)/.test(navigator.platform);
   if (!ready) return null;
   return (
     <main>
@@ -449,7 +515,12 @@ export function Canvas({ folder }: { folder?: Folder }) {
                 aria-label="Map name"
                 value={board.name}
                 placeholder="Untitled map"
-                onChange={(e) => commit({ ...board, name: e.target.value })}
+                onChange={(e) =>
+                  commit(
+                    { ...board, name: e.target.value },
+                    { group: "name:" + typing.current.kind },
+                  )
+                }
               />
             </>
           )}
@@ -475,14 +546,20 @@ export function Canvas({ folder }: { folder?: Folder }) {
         <div className="actions">
           <Tool
             name="Undo"
-            disabled={!past.current.length}
+            keys={mac ? ["⌘Z", "Meta+Z"] : ["Ctrl+Z", "Control+Z"]}
+            disabled={!history.past.length}
             action={() => undo()}
           >
             <Undo2 />
           </Tool>
           <Tool
             name="Redo"
-            disabled={!future.current.length}
+            keys={
+              mac
+                ? ["⇧⌘Z", "Meta+Shift+Z"]
+                : ["Ctrl+Shift+Z", "Control+Shift+Z Control+Y"]
+            }
+            disabled={!history.future.length}
             action={() => undo(true)}
           >
             <Redo2 />
@@ -537,8 +614,11 @@ export function Canvas({ folder }: { folder?: Folder }) {
             open={open}
             pan={pan}
             add={add}
-            move={(id, p) =>
-              commit({ ...board, positions: { ...board.positions, [id]: p } })
+            move={(id, p, nudge) =>
+              commit(
+                { ...board, positions: { ...board.positions, [id]: p } },
+                { note: id, group: nudge ? "move:" + id : undefined },
+              )
             }
           />
           <div className="rail tools">
@@ -651,10 +731,15 @@ export function Canvas({ folder }: { folder?: Folder }) {
                 const claim = e.target.value;
                 setBlank(!claim.trim());
                 if (claim.trim())
-                  update(current, {
-                    claim,
-                    ...(c.title === c.claim ? { title: claim } : {}),
-                  });
+                  update(
+                    current,
+                    {
+                      claim,
+                      ...(c.title === c.claim ? { title: claim } : {}),
+                    },
+                    current.body,
+                    "statement",
+                  );
               }}
             />
             {blank && (
@@ -686,7 +771,7 @@ export function Canvas({ folder }: { folder?: Folder }) {
                 rows={2}
                 value={current.body}
                 placeholder="Write a note in Markdown…"
-                onChange={(e) => update(current, {}, e.target.value)}
+                onChange={(e) => update(current, {}, e.target.value, "body")}
               />
             ) : (
               <div className="prose" aria-label="Rendered note">

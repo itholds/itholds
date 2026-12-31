@@ -193,6 +193,115 @@ try {
   await page.locator("#theme").click();
   await page.getByRole("button", { name: "Write", exact: true }).click();
   await page.setViewportSize({ width: 1280, height: 720 });
+  // Undo groups typing into steps, follows the changed note and saves.
+  const undo = page.getByLabel("Undo", { exact: true });
+  const redo = page.getByLabel("Redo", { exact: true });
+  const press = (keys) => page.keyboard.press(keys);
+  const end = async (field) => {
+    await field.click();
+    await press("Control+End");
+  };
+  const saved = async () => {
+    await expect(status).toContainText("Saved");
+    await page.waitForTimeout(700);
+    await expect(status).toContainText("Saved");
+  };
+  const price = "The booth lists **one** price.";
+  await expect(undo).toHaveAttribute("aria-keyshortcuts", "Control+Z");
+  await atom("fare").click();
+  const fareText = page.getByLabel("Note body");
+  await end(fareText);
+  await page.keyboard.type(" Cash only.", { delay: 20 });
+  await page.waitForTimeout(1200);
+  await page.keyboard.type(" No cards.", { delay: 20 });
+  await expect(fareText).toHaveValue(price + " Cash only. No cards.");
+  await press("Control+z");
+  await expect(fareText).toHaveValue(price + " Cash only.");
+  await saved();
+  expect(parseNote(read("fare")).body).toBe(price + " Cash only.");
+  await press("Control+Shift+z");
+  await expect(fareText).toHaveValue(price + " Cash only. No cards.");
+  await press("Control+z");
+  await press("Control+z");
+  await expect(fareText).toHaveValue(price);
+  await press("Control+y");
+  await expect(fareText).toHaveValue(price + " Cash only.");
+  // A new edit after undo drops the redo steps. A paste is its own step.
+  await page.keyboard.type("!");
+  await expect(redo).toBeDisabled();
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.evaluate(() => navigator.clipboard.writeText(" Pasted."));
+  await press("Control+v");
+  await expect(fareText).toHaveValue(price + " Cash only.! Pasted.");
+  await press("Control+z");
+  await expect(fareText).toHaveValue(price + " Cash only.!");
+  await press("Control+Shift+z");
+  await press("Control+z");
+  // IME composition stays one step however long it takes.
+  const cdp = await page.context().newCDPSession(page);
+  await page.waitForTimeout(1100);
+  for (const text of ["か", "かn", "かな"]) {
+    await cdp.send("Input.imeSetComposition", {
+      text,
+      selectionStart: text.length,
+      selectionEnd: text.length,
+    });
+    await page.waitForTimeout(1100);
+  }
+  await cdp.send("Input.insertText", { text: "かな" });
+  await expect(fareText).toHaveValue(price + " Cash only.!かな");
+  await press("Control+z");
+  await expect(fareText).toHaveValue(price + " Cash only.!");
+  // Undo crosses notes and selects the note it changes.
+  await atom("notice").click();
+  const noticeText = page.getByLabel("Note body");
+  const noticeBody = parseNote(read("notice")).body;
+  await end(noticeText);
+  await page.keyboard.type(" Signed.");
+  await press("Control+z");
+  await expect(noticeText).toHaveValue(noticeBody);
+  await press("Control+z");
+  await expect(atom("fare")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Note body")).toHaveValue(price + " Cash only.");
+  await saved();
+  expect(parseNote(read("fare")).body).toBe(price + " Cash only.");
+  expect(parseNote(read("notice")).body).toBe(noticeBody);
+  // Keyboard nudges on the canvas merge into one layout step.
+  const top = await atom("draft").evaluate((el) => el.style.top);
+  await atom("draft").focus();
+  for (let i = 0; i < 3; i++) await press("ArrowDown");
+  await expect(atom("draft")).not.toHaveCSS("top", top);
+  await undo.click();
+  await expect(atom("draft")).toHaveCSS("top", top);
+  await expect(atom("draft")).toHaveAttribute("aria-pressed", "true");
+  await redo.click();
+  await expect(atom("draft")).not.toHaveCSS("top", top);
+  await undo.click();
+  await expect(atom("draft")).toHaveCSS("top", top);
+  await shot("undo-light");
+  // A stale undo never overwrites an outside edit, and a reload clears
+  // history so undo cannot bring back older folder contents.
+  await atom("fare").click();
+  await end(page.getByLabel("Note body"));
+  await page.keyboard.type(" Exact change.");
+  await saved();
+  const outside = read("fare").replace("three shells", "four shells");
+  write("fare", outside);
+  await press("Control+z");
+  await expect(status).toContainText(/Folder changed|Loaded from folder/, {
+    timeout: 6000,
+  });
+  expect(read("fare")).toBe(outside);
+  if ((await status.textContent()).includes("Folder changed")) {
+    page.once("dialog", (d) => d.accept());
+    await page.getByText("Load disk").click();
+  }
+  await expect(statement).toHaveValue("A single crossing costs four shells.");
+  await expect(undo).toBeDisabled();
+  await expect(redo).toBeDisabled();
+  await press("Control+z");
+  await page.waitForTimeout(800);
+  expect(read("fare")).toBe(outside);
   // The entire board must remain recoverable when a different note conflicts.
   const longNames = ["x".repeat(178), "y".repeat(252), "界".repeat(84)];
   for (const [i, name] of longNames.entries())
@@ -239,6 +348,19 @@ try {
     .fill("New synthetic note");
   await expect(status).toContainText("Saved");
   expect(read("A01")).toContain("New synthetic note");
+  // The toolbar undo works on mobile in the dark theme and saves.
+  const undoBox = await undo.boundingBox();
+  expect(undoBox.width >= 44 && undoBox.height >= 44).toBe(true);
+  await undo.click();
+  await expect(page.getByLabel("Statement", { exact: true })).toHaveValue(
+    "New statement",
+  );
+  await saved();
+  expect(read("A01")).toContain("New statement");
+  await shot("undo-mobile-dark");
+  await redo.click();
+  await saved();
+  expect(read("A01")).toContain("New synthetic note");
   await view("Canvas").click();
   await atom("notice").click();
   await expect(view("Page")).toHaveAttribute("aria-pressed", "true");
@@ -266,7 +388,7 @@ try {
     await page.evaluate(() => localStorage.getItem("itholds.canvas.v1")),
   ).toBeNull();
   console.log(
-    "Passed paired folder launch, keyboard, layout, note pages, link following, view switching, CLI, reload, external edits, conflict recovery, mobile and local requests.",
+    "Passed paired folder launch, keyboard, layout, note pages, link following, view switching, grouped undo and redo, stale undo, CLI, reload, external edits, conflict recovery, mobile and local requests.",
   );
 } finally {
   await browser.close();

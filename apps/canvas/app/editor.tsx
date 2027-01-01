@@ -156,13 +156,29 @@ function Modal({
 export default function Page() {
   return <Canvas />;
 }
-export function Canvas({ folder }: { folder?: Folder }) {
+// Mount after loading the board. Remount with a new key to replace it
+// and discard the previous selection and undo history. The host owns
+// persistence, including reporting pending writes and errors in controls.
+export type BoardSession = {
+  board: Board;
+  edit(board: Board): void;
+  label: string;
+  controls: ReactNode;
+};
+
+type CanvasProps =
+  | { folder?: Folder; session?: never }
+  | { session: BoardSession; folder?: never };
+
+export function Canvas({ folder, session }: CanvasProps) {
+  const source = folder ?? session;
+  const controls = useRef<HTMLDivElement>(null);
   const [, redraw] = useState(0);
-  const [board, setBoard] = useState<Board>(folder?.board ?? sample);
+  const [board, setBoard] = useState<Board>(source?.board ?? sample);
   const [ready, setReady] = useState(false);
   const [blank, setBlank] = useState(false);
   const [warning, warn] = useState("");
-  const [active, select] = useState(folder?.board.notes[0]?.claim.id ?? "A03");
+  const [active, select] = useState(source?.board.notes[0]?.claim.id ?? "A03");
   const [view, setView] = useState("Both");
   const [pan, setPan] = useState(false);
   const [modal, show] = useState("");
@@ -225,6 +241,11 @@ export function Canvas({ folder }: { folder?: Folder }) {
         redraw((i) => i + 1);
       });
     }
+    if (session) {
+      if (narrow() || !session.board.notes.length) setView("Canvas");
+      setReady(true);
+      return;
+    }
     try {
       const raw = localStorage.getItem(key);
       if (raw !== null) {
@@ -258,8 +279,8 @@ export function Canvas({ folder }: { folder?: Folder }) {
       t.alone = false;
     }
     setBoard(next);
-    if (folder) {
-      folder.edit(next);
+    if (source) {
+      source.edit(next);
       return;
     }
     if (warning) return;
@@ -469,8 +490,8 @@ export function Canvas({ folder }: { folder?: Folder }) {
         hint: "MCP",
         run: () => show("Review proposal"),
       },
-      !folder && { id: "new", label: "New map", run: () => show("New map") },
-      !folder && {
+      !source && { id: "new", label: "New map", run: () => show("New map") },
+      !source && {
         id: "import",
         label: "Import Markdown",
         run: () => input.current!.click(),
@@ -643,9 +664,12 @@ export function Canvas({ folder }: { folder?: Folder }) {
   // dialog fields keep their native behaviour.
   useEffect(() => {
     const t = typing.current;
+    const inControls = (e: Event) =>
+      controls.current && e.composedPath().includes(controls.current);
     const ours = (target: EventTarget | null) =>
       ready && !modal && !(target as HTMLElement).closest?.("dialog");
     function shortcut(e: KeyboardEvent) {
+      if (inControls(e)) return;
       const key = e.key.toLowerCase();
       const command = (e.metaKey || e.ctrlKey) && !e.altKey;
       if (command && key === "k" && !e.shiftKey) {
@@ -679,6 +703,7 @@ export function Canvas({ folder }: { folder?: Folder }) {
       }
     }
     function input(e: InputEvent) {
+      if (inControls(e)) return;
       const type = e.inputType;
       if (type === "historyUndo" || type === "historyRedo") {
         if (!ours(e.target)) return;
@@ -694,11 +719,13 @@ export function Canvas({ folder }: { folder?: Folder }) {
       if (type === "insertLineBreak" || type === "insertParagraph")
         history.seal();
     }
-    const seal = () => {
+    const seal = (e: FocusEvent) => {
+      if (inControls(e)) return;
       t.alone = false;
       history.seal();
     };
     const compose = (e: CompositionEvent) => {
+      if (inControls(e)) return;
       t.composing = e.type === "compositionstart";
     };
     document.addEventListener("keydown", shortcut);
@@ -728,8 +755,8 @@ export function Canvas({ folder }: { folder?: Folder }) {
           <div className="brand">
             <Brand />
           </div>
-          {folder ? (
-            <span>Local folder</span>
+          {source ? (
+            <span>{session ? session.label : "Local folder"}</span>
           ) : (
             <>
               {" "}
@@ -823,6 +850,11 @@ export function Canvas({ folder }: { folder?: Folder }) {
           )}
         </div>
       )}
+      {session && (
+        <div className="folder-status" ref={controls}>
+          {session.controls}
+        </div>
+      )}
       {warning && <div role="alert">{warning}</div>}
       {error && (
         <div role="alert">
@@ -888,7 +920,7 @@ export function Canvas({ folder }: { folder?: Folder }) {
             >
               <Network />
             </Tool>
-            {!folder && (
+            {!source && (
               <>
                 {" "}
                 <Tool
@@ -908,7 +940,7 @@ export function Canvas({ folder }: { folder?: Folder }) {
             )}
             <Tool
               name="Export Markdown ZIP"
-              className={folder ? "split" : undefined}
+              className={source ? "split" : undefined}
               disabled={!current}
               action={download}
             >

@@ -6,7 +6,7 @@
   "scripts": {
     "build": "bun build.ts",
     "test": "bun test",
-    "test:browser": "node tests/paired.mjs ../../packages/cli/dist/itholds.cjs ../../packages/mcp/dist/itholds-mcp.cjs && node tests/dependencies.mjs && bun run test:proposals",
+    "test:browser": "bun tests/session.mjs && node tests/paired.mjs ../../packages/cli/dist/itholds.cjs ../../packages/mcp/dist/itholds-mcp.cjs && node tests/dependencies.mjs && bun run test:proposals",
     "test:proposals": "node tests/proposals.mjs",
     "check": "tsc --noEmit"
   },

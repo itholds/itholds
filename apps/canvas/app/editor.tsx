@@ -172,6 +172,7 @@ type CanvasProps =
 
 export function Canvas({ folder, session }: CanvasProps) {
   const source = folder ?? session;
+  const controls = useRef<HTMLDivElement>(null);
   const [, redraw] = useState(0);
   const [board, setBoard] = useState<Board>(source?.board ?? sample);
   const [ready, setReady] = useState(false);
@@ -663,9 +664,12 @@ export function Canvas({ folder, session }: CanvasProps) {
   // dialog fields keep their native behaviour.
   useEffect(() => {
     const t = typing.current;
+    const inControls = (e: Event) =>
+      controls.current && e.composedPath().includes(controls.current);
     const ours = (target: EventTarget | null) =>
       ready && !modal && !(target as HTMLElement).closest?.("dialog");
     function shortcut(e: KeyboardEvent) {
+      if (inControls(e)) return;
       const key = e.key.toLowerCase();
       const command = (e.metaKey || e.ctrlKey) && !e.altKey;
       if (command && key === "k" && !e.shiftKey) {
@@ -699,6 +703,7 @@ export function Canvas({ folder, session }: CanvasProps) {
       }
     }
     function input(e: InputEvent) {
+      if (inControls(e)) return;
       const type = e.inputType;
       if (type === "historyUndo" || type === "historyRedo") {
         if (!ours(e.target)) return;
@@ -714,11 +719,13 @@ export function Canvas({ folder, session }: CanvasProps) {
       if (type === "insertLineBreak" || type === "insertParagraph")
         history.seal();
     }
-    const seal = () => {
+    const seal = (e: FocusEvent) => {
+      if (inControls(e)) return;
       t.alone = false;
       history.seal();
     };
     const compose = (e: CompositionEvent) => {
+      if (inControls(e)) return;
       t.composing = e.type === "compositionstart";
     };
     document.addEventListener("keydown", shortcut);
@@ -843,7 +850,11 @@ export function Canvas({ folder, session }: CanvasProps) {
           )}
         </div>
       )}
-      {session && <div className="folder-status">{session.controls}</div>}
+      {session && (
+        <div className="folder-status" ref={controls}>
+          {session.controls}
+        </div>
+      )}
       {warning && <div role="alert">{warning}</div>}
       {error && (
         <div role="alert">

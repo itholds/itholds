@@ -4,7 +4,8 @@ import { Canvas } from "../app/editor";
 import { sample } from "../app/model";
 
 function Example() {
-  const [board, edit] = useState(() => {
+  const [edits, count] = useState(0);
+  const [board, setBoard] = useState(() => {
     const initial = structuredClone(sample);
     initial.notes[0].claim.claim = "The bridge is closed.";
     return initial;
@@ -13,9 +14,19 @@ function Example() {
     <Canvas
       session={{
         board,
-        edit,
+        edit(next) {
+          count((n) => n + 1);
+          setBoard(next);
+        },
         label: "Example",
-        controls: <span role="status">{board.notes[0]?.claim.claim}</span>,
+        controls: (
+          <>
+            <input aria-label="Title" />
+            <span role="status" data-edits={edits}>
+              {board.notes[0]?.claim.claim}
+            </span>
+          </>
+        ),
       }}
     />
   );
